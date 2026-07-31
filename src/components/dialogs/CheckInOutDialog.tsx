@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { X, Loader2, ArrowRight, MapPin, Download, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { generateAssetsDC } from "@/lib/dc";
+import { startCycleOnCheckout, completeCycleOnCheckin } from "@/lib/cycles";
 
 interface Props {
   asset: Asset;
@@ -134,6 +135,14 @@ export default function CheckInOutDialog({ asset, locations, onClose, initialMod
         completedAt: newStatus === "In-Transit" ? undefined : new Date().toISOString(),
         notes: [notes.trim(), changedProject ? `Project reassigned` : ""].filter(Boolean).join(" · ") || undefined,
       });
+      // Keep the cycle count in step — a check-out from home starts a cycle,
+      // a check-in back home completes it (and increments cycleCount).
+      if (mode === "checkout") {
+        await startCycleOnCheckout(asset, asset.location, activeLocs);
+      } else if (mode === "checkin") {
+        const completed = await completeCycleOnCheckin(asset, destination.trim(), activeLocs);
+        if (completed) toast.success("Cycle completed 🎉");
+      }
       await logAudit({
         userId: profile?.uid ?? "unknown",
         userEmail: profile?.email ?? "unknown",
