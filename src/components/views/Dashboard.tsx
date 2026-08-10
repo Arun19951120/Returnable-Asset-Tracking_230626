@@ -9,7 +9,7 @@ import {
   LogIn, LogOut, MapPin, BarChart3, Clock, CheckCircle2, ArrowUpDown,
   CheckCheck, Loader2, X, Search, RefreshCw, ArrowRight,
   GripVertical, LayoutDashboard, EyeOff, PlusCircle, Eye,
-  Wrench, ShieldAlert, HelpCircle,
+  Wrench, ShieldAlert, HelpCircle, FolderKanban,
 } from "lucide-react";
 import FilterBar, { DayRange, filterByDays } from "@/components/ui/FilterBar";
 import BulkCheckInOutDialog from "@/components/dialogs/BulkCheckInOutDialog";
@@ -537,7 +537,7 @@ function CustomerDashboard() {
 type WidgetId = "kpi-strip" | "recent-orders" | "quick-movement" | "location-table" | "asset-condition";
 
 const WIDGET_META: { id: WidgetId; title: string; desc: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: "kpi-strip",        title: "KPI Summary",          desc: "6 live performance indicators",    icon: Activity },
+  { id: "kpi-strip",        title: "KPI Summary",          desc: "Live fleet & project indicators",  icon: Activity },
   { id: "asset-condition",  title: "Asset Condition",       desc: "Repair / Damaged / Lost tracker",  icon: ShieldAlert },
   { id: "recent-orders",    title: "Recent Orders",         desc: "Latest orders with status",        icon: ClipboardCheck },
   { id: "quick-movement",   title: "Quick Movement",        desc: "Asset dispatch / receive tool",    icon: RefreshCw },
@@ -724,6 +724,8 @@ export default function Dashboard() {
     ? Math.round(filteredAssets.reduce((s, a) => s + a.healthScore, 0) / filteredAssets.length) : 0;
   const recentOrders = filteredOrders.slice(0, 6);
   const projectMap   = Object.fromEntries(projects.map((p) => [p.id, p.name]));
+  const totalProjects  = projects.length;
+  const activeProjects = projects.filter((p) => p.status === "Active").length;
 
   const STATUS_CONFIG = [
     { status: "Available",    color: "bg-emerald-500", light: "bg-emerald-50 border-emerald-200 dark:bg-emerald-900/30 dark:border-emerald-700" },
@@ -818,6 +820,7 @@ export default function Dashboard() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {[
               { label: "Total Assets",  value: filteredAssets.length, sub: "All fleet", icon: Package, color: "bg-slate-700", bar: null },
+              { label: "Projects",      value: totalProjects, sub: `${activeProjects} active`, icon: FolderKanban, color: "bg-indigo-600", bar: null },
               { label: "Available",     value: available, sub: `${filteredAssets.length ? Math.round(available/filteredAssets.length*100) : 0}% of fleet`, icon: Activity, color: "bg-emerald-600", bar: { pct: filteredAssets.length ? available/filteredAssets.length*100 : 0, cls: "bg-emerald-500" } },
               { label: "In-Transit",    value: inTransit, sub: "Active shipments", icon: Truck, color: "bg-blue-600", bar: { pct: filteredAssets.length ? inTransit/filteredAssets.length*100 : 0, cls: "bg-blue-500" } },
               { label: "Maintenance",   value: maintenance, sub: maintenance > 0 ? "⚠ Needs attention" : "All clear", icon: AlertTriangle, color: maintenance > 0 ? "bg-red-500" : "bg-slate-500", bar: { pct: filteredAssets.length ? maintenance/filteredAssets.length*100 : 0, cls: "bg-red-500" } },
