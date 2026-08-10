@@ -820,7 +820,6 @@ export default function Dashboard() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {[
               { label: "Total Assets",  value: filteredAssets.length, sub: "All fleet", icon: Package, color: "bg-slate-700", bar: null },
-              { label: "Projects",      value: totalProjects, sub: `${activeProjects} active`, icon: FolderKanban, color: "bg-indigo-600", bar: null },
               { label: "Available",     value: available, sub: `${filteredAssets.length ? Math.round(available/filteredAssets.length*100) : 0}% of fleet`, icon: Activity, color: "bg-emerald-600", bar: { pct: filteredAssets.length ? available/filteredAssets.length*100 : 0, cls: "bg-emerald-500" } },
               { label: "In-Transit",    value: inTransit, sub: "Active shipments", icon: Truck, color: "bg-blue-600", bar: { pct: filteredAssets.length ? inTransit/filteredAssets.length*100 : 0, cls: "bg-blue-500" } },
               { label: "Maintenance",   value: maintenance, sub: maintenance > 0 ? "⚠ Needs attention" : "All clear", icon: AlertTriangle, color: maintenance > 0 ? "bg-red-500" : "bg-slate-500", bar: { pct: filteredAssets.length ? maintenance/filteredAssets.length*100 : 0, cls: "bg-red-500" } },
@@ -989,6 +988,13 @@ export default function Dashboard() {
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2.5 rounded-xl bg-white/10 border border-white/20 px-4 py-2.5">
+              <FolderKanban className="h-5 w-5 text-indigo-200" />
+              <div>
+                <p className="text-lg font-bold leading-none">{totalProjects}</p>
+                <p className="mt-0.5 text-[10px] uppercase tracking-wide text-slate-300">Projects · {activeProjects} active</p>
+              </div>
+            </div>
             {filteredOrders.filter((o) => o.status === "Pending").length > 0 && (
               <div className="flex items-center gap-2 rounded-xl bg-amber-500/20 border border-amber-400/30 px-4 py-2.5">
                 <ClipboardCheck className="h-4 w-4 text-amber-300" />
