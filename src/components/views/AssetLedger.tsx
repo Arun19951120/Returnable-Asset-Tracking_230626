@@ -19,6 +19,7 @@ import BulkCheckInOutDialog from "@/components/dialogs/BulkCheckInOutDialog";
 import AssetDetailDialog from "@/components/dialogs/AssetDetailDialog";
 import BulkQRDialog from "@/components/dialogs/BulkQRDialog";
 import { buildQRDataUrl } from "@/lib/qr";
+import { deriveCycleCount, homeLocations } from "@/lib/cycles";
 import { generateAssetLabels } from "@/lib/label";
 import FilterBar, { DayRange, filterByDays } from "@/components/ui/FilterBar";
 import { toast } from "sonner";
@@ -386,6 +387,10 @@ export default function AssetLedger() {
 
   // cycleDaysMap: assetId → days since last dispatch from master warehouse (null if not dispatched)
   const cycleDaysMap: Record<string, number | null> = {};
+  // cycleCountMap: completed cycles derived from movement history (returns home
+  // from the field) — the reliable source of truth, independent of whether a
+  // leg was recorded as a check-in or a check-out.
+  const cycleCountMap: Record<string, number> = {};
   for (const asset of assets) {
     const dispatches = movements
       .filter((m) => m.assetId === asset.id && m.movementType === "Checkout" && masterWhNames.has(m.fromLocation))
@@ -396,6 +401,7 @@ export default function AssetLedger() {
     } else {
       cycleDaysMap[asset.id] = null;
     }
+    cycleCountMap[asset.id] = deriveCycleCount(asset.id, movements, homeLocations(asset, projects, locations));
   }
 
   // ── Column sorting ───────────────────────────────────────────────────────────
@@ -409,7 +415,7 @@ export default function AssetLedger() {
   function sortValue(a: Asset, key: SortKey): string | number {
     switch (key) {
       case "cycleDays":  return cycleDaysMap[a.id] ?? -1;
-      case "cycleCount": return a.cycleCount ?? 0;
+      case "cycleCount": return cycleCountMap[a.id] ?? 0;
       case "health":     return a.healthScore ?? 0;
       case "updated":    return new Date(a.lastUpdated).getTime();
       case "project":    return (pm[a.projectId ?? ""] ?? "").toLowerCase();
@@ -937,7 +943,7 @@ export default function AssetLedger() {
                     <div className="hidden md:flex shrink-0 flex-col items-end gap-0.5">
                       <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
                         <RotateCcw className="h-3 w-3" />
-                        {group.assets.reduce((s, a) => s + (a.cycleCount ?? 0), 0)}
+                        {group.assets.reduce((s, a) => s + (cycleCountMap[a.id] ?? 0), 0)}
                       </span>
                       <p className="text-[9px] text-slate-400">total cycles</p>
                     </div>
@@ -1016,7 +1022,7 @@ export default function AssetLedger() {
                             {col("cycleCount")  && (
                               <td className="px-3 py-2.5">
                                 <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
-                                  <RotateCcw className="h-3 w-3" />{asset.cycleCount ?? 0}
+                                  <RotateCcw className="h-3 w-3" />{cycleCountMap[asset.id] ?? 0}
                                 </span>
                               </td>
                             )}
@@ -1147,7 +1153,7 @@ export default function AssetLedger() {
                 {col("cycleCount")  && (
                   <td className="px-3 py-3">
                     <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
-                      <RotateCcw className="h-3 w-3" />{asset.cycleCount ?? 0}
+                      <RotateCcw className="h-3 w-3" />{cycleCountMap[asset.id] ?? 0}
                     </span>
                   </td>
                 )}

@@ -8,6 +8,7 @@ import {
   X, Loader2, Save, History, LogOut, LogIn, ArrowRightLeft, Package, MapPin, Clock,
 } from "lucide-react";
 import { toast } from "sonner";
+import { deriveCycleCount, homeLocations } from "@/lib/cycles";
 
 interface Props {
   asset: Asset;
@@ -58,6 +59,12 @@ export default function AssetDetailDialog({ asset, locations, projects, onClose,
       })
       .finally(() => setLoadingHistory(false));
   }, [asset.id]);
+
+  // Completed cycles derived from movement history (returns to the asset's home)
+  const cyclesCompleted = useMemo(
+    () => deriveCycleCount(asset.id, movements, homeLocations(asset, projects, locations)),
+    [asset, movements, projects, locations],
+  );
 
   // Unified, date-sorted timeline of movements + transfers
   const timeline = useMemo(() => {
@@ -172,7 +179,7 @@ export default function AssetDetailDialog({ asset, locations, projects, onClose,
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-600">Cycles Completed</label>
-                <input disabled value={asset.cycleCount ?? 0} className={`${inputCls} bg-slate-50 text-slate-400`} />
+                <input disabled value={cyclesCompleted} className={`${inputCls} bg-slate-50 text-slate-400`} />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-600">RFID Tag</label>

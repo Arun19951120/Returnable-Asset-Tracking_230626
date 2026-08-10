@@ -8,7 +8,7 @@ import { X, Loader2, Package, Download, CheckCircle2, AlertCircle, List, LayoutL
 import { toast } from "sonner";
 import { generateAssetsDC } from "@/lib/dc";
 import type { DCOptions, DCLineMode } from "@/lib/dc";
-import { startCycleOnCheckout, completeCycleOnCheckin } from "@/lib/cycles";
+import { applyMovementCycle, homeLocations } from "@/lib/cycles";
 
 interface Props {
   assetIds: string[];
@@ -139,11 +139,14 @@ export default function BulkCheckInOutDialog({ assetIds, locations, onClose, ini
         } catch { /* non-blocking */ }
       }
 
-      // Keep cycle counts in step (each asset's cycle is independent).
-      if (mode === "checkout") {
-        await Promise.all(selectedAssets.map((a) => startCycleOnCheckout(a, a.location, allLocations)));
-      } else if (mode === "checkin") {
-        const done = await Promise.all(selectedAssets.map((a) => completeCycleOnCheckin(a, dest, allLocations)));
+      // Keep cycle records in step (each asset's cycle is independent). Leaving
+      // home opens a cycle, arriving home closes it — for check-out or check-in.
+      if (mode !== "transfer") {
+        const done = await Promise.all(
+          selectedAssets.map((a) =>
+            applyMovementCycle(a, a.location, dest, homeLocations(a, projects, allLocations))
+          )
+        );
         const n = done.filter(Boolean).length;
         if (n) toast.success(`${n} cycle${n > 1 ? "s" : ""} completed 🎉`);
       }
