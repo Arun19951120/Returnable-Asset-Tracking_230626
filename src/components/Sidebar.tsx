@@ -10,7 +10,7 @@ import {
   ShieldCheck, LogOut, Bluetooth, Wifi, Settings2,
   LogIn, RotateCcw, Settings, X, Images, TrendingUp, Leaf,
   FolderKanban, DollarSign, ChevronDown, LogOut as CheckOut,
-  Archive,
+  Archive, ScanLine,
 } from "lucide-react";
 import UserProfileDialog from "@/components/dialogs/UserProfileDialog";
 
@@ -47,6 +47,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Inventory",       icon: Package,  tabId: "assets" },
       { label: "Asset Scanner",   icon: Camera,   tabId: "scanner" },
+      { label: "Stock Count",     icon: ScanLine, tabId: "stockcount" },
       { label: "Product Gallery", icon: Images,   tabId: "gallery" },
     ],
   },

@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import FilterBar, { DayRange, filterByDays } from "@/components/ui/FilterBar";
 import { toast } from "sonner";
+import TagScanInput from "@/components/ui/TagScanInput";
+import { useCodeIndex, scanFeedback } from "@/lib/rfid";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 const TYPE_OPTIONS: Transfer["type"][] = [
@@ -562,6 +564,32 @@ export default function Transfers() {
   useEffect(() => { load(); }, [load]);
 
   const projectAssets = form.projectId ? assets.filter((a) => a.projectId === form.projectId) : assets;
+  const codeIndex = useCodeIndex(assets);
+
+  // Handheld / barcode scans tick the matching assets in the New Transfer form
+  function handleScanCodes(codes: string[]) {
+    const allowed = new Set(projectAssets.map((a) => a.id));
+    const add: string[] = [];
+    let unknown = 0, wrongProject = 0, wrongLoc = 0;
+    for (const c of codes) {
+      const a = codeIndex.resolve(c);
+      if (!a) { unknown++; continue; }
+      if (!allowed.has(a.id)) { wrongProject++; continue; }
+      if (form.fromLocation && a.location !== form.fromLocation) { wrongLoc++; continue; }
+      add.push(a.id);
+    }
+    if (add.length) {
+      setForm((p) => ({ ...p, assetIds: [...new Set([...p.assetIds, ...add])] }));
+      scanFeedback("ok");
+      toast.success(`✓ ${add.length} asset${add.length > 1 ? "s" : ""} selected`, { id: "tr-scan", duration: 1500 });
+    } else scanFeedback("warn");
+    const skipped = [
+      wrongLoc && `${wrongLoc} not at ${form.fromLocation}`,
+      wrongProject && `${wrongProject} in another project`,
+      unknown && `${unknown} unknown`,
+    ].filter(Boolean).join(" · ");
+    if (skipped) toast.warning(`Skipped: ${skipped}`, { id: "tr-skip", duration: 3000 });
+  }
 
   const filtered = filterByDays(transfers, dayRange).filter((t) => {
     const matchLoc  = !locFilter   || t.fromLocation === locFilter || t.toLocation === locFilter;
@@ -619,9 +647,9 @@ export default function Transfers() {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Transfers</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Transfers</h1>
           <p className="text-sm text-slate-500">{filtered.length} of {transfers.length} transfers</p>
         </div>
         <div className="flex gap-2">
@@ -669,13 +697,13 @@ export default function Transfers() {
           const isSelected = selected.includes(t.id);
           return (
             <div key={t.id}
-              className={`flex items-start gap-3 rounded-xl border bg-white px-4 py-4 transition-colors ${isSelected ? "border-slate-400 bg-slate-50" : "border-slate-200"}`}>
+              className={`flex flex-wrap sm:flex-nowrap items-start gap-3 rounded-xl border bg-white px-3 py-3 sm:px-4 sm:py-4 transition-colors ${isSelected ? "border-slate-400 bg-slate-50" : "border-slate-200"}`}>
               {/* Checkbox for bulk DC */}
               <button onClick={() => toggleSelect(t.id)} className="mt-0.5 shrink-0 text-slate-400 hover:text-slate-700">
                 {isSelected ? <CheckSquare className="h-4 w-4 text-slate-700" /> : <Square className="h-4 w-4" />}
               </button>
 
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100">
+              <div className="hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100">
                 <ArrowRightLeft className="h-4 w-4 text-slate-600" />
               </div>
 
@@ -694,7 +722,7 @@ export default function Transfers() {
                 {t.notes && <p className="mt-1 text-xs italic text-slate-400">{t.notes}</p>}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex w-full sm:w-auto items-center justify-end gap-2 shrink-0">
                 <button onClick={() => openDC(t)}
                   className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">
                   <FileText className="h-3.5 w-3.5" /> DC
@@ -713,13 +741,13 @@ export default function Transfers() {
 
       {/* New Transfer Form */}
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="sticky top-0 flex items-center justify-between border-b border-slate-100 bg-white px-5 py-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm">
+          <div className="max-h-[100dvh] sm:max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl sm:rounded-xl border border-slate-200 bg-white shadow-xl">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-4 py-3 sm:px-5 sm:py-4">
               <h3 className="font-semibold text-slate-900">New Transfer</h3>
-              <button onClick={() => setShowForm(false)}><X className="h-4 w-4 text-slate-400" /></button>
+              <button onClick={() => setShowForm(false)} className="p-1"><X className="h-5 w-5 text-slate-400" /></button>
             </div>
-            <form onSubmit={handleCreate} className="p-5 space-y-4">
+            <form onSubmit={handleCreate} className="p-4 sm:p-5 space-y-4">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-600">Transfer Type</label>
                 <select value={form.type} onChange={(e) => setForm((p) => ({ ...p, type: e.target.value as Transfer["type"] }))}
@@ -735,7 +763,7 @@ export default function Transfers() {
                   {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-600">From Location</label>
                   <select required value={form.fromLocation} onChange={(e) => setForm((p) => ({ ...p, fromLocation: e.target.value }))}
@@ -757,9 +785,17 @@ export default function Transfers() {
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500" />
               </div>
               <div>
-                <label className="mb-2 block text-xs font-medium text-slate-600">
-                  Select Assets ({form.assetIds.length} selected)
-                </label>
+                <div className="mb-2 flex items-center justify-between">
+                  <label className="block text-xs font-medium text-slate-600">
+                    Select Assets ({form.assetIds.length} selected)
+                  </label>
+                  {form.assetIds.length > 0 && (
+                    <button type="button" onClick={() => setForm((p) => ({ ...p, assetIds: [] }))}
+                      className="text-xs text-red-500 hover:underline">Clear</button>
+                  )}
+                </div>
+                <TagScanInput className="mb-2" onCodes={handleScanCodes}
+                  placeholder="Scan RFID / QR / barcode to select…" />
                 <div className="max-h-52 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-50">
                   {projectAssets.map((a) => (
                     <label key={a.id} className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-slate-50 ${form.assetIds.includes(a.id) ? "bg-slate-50" : ""}`}>

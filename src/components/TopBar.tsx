@@ -6,6 +6,7 @@ import { fetchAll } from "@/lib/storage";
 import { Notification } from "@/lib/types";
 import { useAuth } from "@/lib/auth-context";
 import { useDarkMode } from "@/lib/useDarkMode";
+import HandheldMenu from "@/components/ui/HandheldMenu";
 
 const TYPE_ICON = {
   info:    { Icon: Info,          cls: "text-blue-500" },
@@ -66,14 +67,15 @@ export default function TopBar({
       {/* Hamburger — mobile only */}
       <button
         onClick={onMenuClick}
-        className="lg:hidden flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 transition-colors"
+        className="lg:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 transition-colors"
         aria-label="Open menu"
       >
         <Menu className="h-4 w-4" />
       </button>
       {/* Page title — desktop */}
-      <p className="hidden lg:block text-sm font-semibold text-slate-800">{pageTitle}</p>
-      <div className="flex items-center gap-2 ml-auto">
+      <p className="min-w-0 truncate text-sm font-semibold text-slate-800">{pageTitle}</p>
+      <div className="flex shrink-0 items-center gap-2 ml-auto">
+      <HandheldMenu />
       {/* Dark mode toggle */}
       <button
         onClick={toggle}
