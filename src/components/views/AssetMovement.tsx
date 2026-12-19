@@ -779,6 +779,9 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
     ? locations.filter((l) => profile.allowedLocations!.includes(l.name))
     : locations;
 
+  // Restricted user whose allowed locations don't match any active location
+  const noLocation = isRestricted && locations.length > 0 && accessibleLocs.length === 0;
+
   const [myLoc,         setMyLoc]         = useState("");
   const [queue,         setQueue]         = useState<QueuedAsset[]>([]);
   const [dispatchTo,    setDispatchTo]    = useState("");
@@ -997,6 +1000,15 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
   return (
     <div className="space-y-5">
       {/* ── Location display ───────────────────────────────────────────────── */}
+      {noLocation && (
+        <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-semibold">Your account isn&apos;t linked to an active location</p>
+          <p className="mt-0.5 text-amber-800">
+            It allows {profile?.allowedLocations?.join(", ")}, which {profile?.allowedLocations && profile.allowedLocations.length > 1 ? "don't" : "doesn't"} exist.
+            Ask an administrator to update your locations in Administration → Users.
+          </p>
+        </div>
+      )}
       <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 sm:px-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
           {/* FROM */}
@@ -1008,7 +1020,7 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
                 {mode === "checkin"
                   ? <span className="text-slate-400 italic text-xs font-normal">Sender location</span>
                   : <>
-                      {myLoc || <span className="text-slate-400 italic text-xs">Loading…</span>}
+                      {myLoc || <span className="text-slate-400 italic text-xs">{noLocation ? "No location assigned" : "Loading…"}</span>}
                       {myLoc && masterWH?.name === myLoc && (
                         <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
                           <RotateCcw className="inline h-2.5 w-2.5 mr-0.5" />Master WH

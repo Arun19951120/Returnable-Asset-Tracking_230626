@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useCallback, useRef, useState } from "react";
-import { Bell, Moon, Sun, Menu, Info, AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { Bell, Moon, Sun, Info, AlertTriangle, CheckCircle2, XCircle, Search } from "lucide-react";
 import { fetchAll } from "@/lib/storage";
 import { Notification } from "@/lib/types";
 import { useAuth } from "@/lib/auth-context";
@@ -17,12 +17,14 @@ const TYPE_ICON = {
 
 export default function TopBar({
   onNotificationsClick,
-  onMenuClick,
+  onSearch,
   pageTitle,
+  section,
 }: {
   onNotificationsClick: () => void;
-  onMenuClick: () => void;
+  onSearch: () => void;
   pageTitle: string;
+  section?: string;
 }) {
   const { profile } = useAuth();
   const { dark, toggle } = useDarkMode();
@@ -63,24 +65,30 @@ export default function TopBar({
   }
 
   return (
-    <header className="relative flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 md:px-6">
-      {/* Hamburger — mobile only */}
-      <button
-        onClick={onMenuClick}
-        className="lg:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 transition-colors"
-        aria-label="Open menu"
-      >
-        <Menu className="h-4 w-4" />
+    <header className="relative flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 pt-[env(safe-area-inset-top)] md:px-6">
+      {/* Brand mark — phones (menu lives in the bottom bar) */}
+      <div className="lg:hidden flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white ring-1 ring-slate-200">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/Rustoppers_Logo.jpg" alt="" className="h-full w-full object-contain" />
+      </div>
+      <div className="min-w-0 flex-1">
+        {section && <p className="hidden sm:block text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500 leading-none mb-0.5">{section}</p>}
+        <p className="truncate text-[15px] font-semibold text-slate-900 leading-tight">{pageTitle}</p>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1.5">
+      <button onClick={onSearch} aria-label="Search" title="Search (Ctrl K)"
+        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 lg:w-auto lg:gap-2 lg:border lg:border-slate-200 lg:px-3">
+        <Search className="h-4 w-4" />
+        <span className="hidden lg:inline text-sm text-slate-500">Search</span>
+        <kbd className="hidden lg:inline rounded border border-slate-200 px-1 text-[10px] text-slate-500">Ctrl K</kbd>
       </button>
-      {/* Page title — desktop */}
-      <p className="min-w-0 truncate text-sm font-semibold text-slate-800">{pageTitle}</p>
-      <div className="flex shrink-0 items-center gap-2 ml-auto">
       <HandheldMenu />
-      {/* Dark mode toggle */}
       <button
         onClick={toggle}
+        aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
         title={dark ? "Switch to light mode" : "Switch to dark mode"}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-100 text-slate-400 hover:bg-slate-50 hover:text-slate-600 transition-colors"
+        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
       >
         {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
       </button>
@@ -89,12 +97,12 @@ export default function TopBar({
       <div className="relative" ref={wrapRef}>
         <button
           onClick={() => setOpen((v) => !v)}
-          title="Notifications"
-          className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-slate-100 text-slate-400 hover:bg-slate-50 hover:text-slate-600 transition-colors"
+          title="Notifications" aria-label="Notifications"
+          className="relative flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
         >
           <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white">
+            <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-indigo-600 px-1 text-[9px] font-bold text-white ring-2 ring-white">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}

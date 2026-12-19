@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import FilterBar, { DayRange, filterByDays } from "@/components/ui/FilterBar";
 import BulkCheckInOutDialog from "@/components/dialogs/BulkCheckInOutDialog";
+import InsightsHighlights from "@/components/ui/InsightsHighlights";
 
 // ─── Notification helper ───────────────────────────────────────────────────────
 function buildDispatchSummary(dispatched: Asset[]): string {
@@ -414,7 +415,8 @@ function CustomerDashboard() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="rounded-3xl bg-gradient-to-br from-indigo-900 via-indigo-800 to-slate-800 px-6 py-5 text-white shadow-lg shadow-indigo-200/40">
+      <div className="relative overflow-hidden rounded-2xl bg-slate-900 px-6 py-5 text-white">
+        <div className="hazard-stripe absolute inset-x-0 top-0 h-1" aria-hidden />
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">Customer Portal</p>
@@ -534,9 +536,10 @@ function CustomerDashboard() {
 }
 
 // ─── WIDGET REGISTRY ─────────────────────────────────────────────────────────
-type WidgetId = "kpi-strip" | "recent-orders" | "quick-movement" | "location-table" | "asset-condition";
+type WidgetId = "smart-insights" | "kpi-strip" | "recent-orders" | "quick-movement" | "location-table" | "asset-condition";
 
 const WIDGET_META: { id: WidgetId; title: string; desc: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: "smart-insights",   title: "Smart Insights",       desc: "Risk, overdue & utilisation",       icon: Activity },
   { id: "kpi-strip",        title: "KPI Summary",          desc: "Live fleet & project indicators",  icon: Activity },
   { id: "asset-condition",  title: "Asset Condition",       desc: "Repair / Damaged / Lost tracker",  icon: ShieldAlert },
   { id: "recent-orders",    title: "Recent Orders",         desc: "Latest orders with status",        icon: ClipboardCheck },
@@ -545,7 +548,7 @@ const WIDGET_META: { id: WidgetId; title: string; desc: string; icon: React.Comp
 ];
 
 const DASH_LAYOUT_KEY = "akn_dashboard_layout_v1";
-const DEFAULT_ORDER: WidgetId[] = ["kpi-strip", "asset-condition", "recent-orders", "quick-movement", "location-table"];
+const DEFAULT_ORDER: WidgetId[] = ["smart-insights", "kpi-strip", "asset-condition", "recent-orders", "quick-movement", "location-table"];
 
 function DashboardWidget({
   title, editMode, myIdx, dragIdx, dropIdx,
@@ -595,7 +598,7 @@ function DashboardWidget({
 
 // ─── ADMIN / STAFF DASHBOARD ──────────────────────────────────────────────────
 export default function Dashboard() {
-  const { profile } = useAuth();
+  const { profile, allowedTabs } = useAuth();
   if (profile?.role === "Customer") return <CustomerDashboard />;
 
   const [assets,    setAssets]    = useState<Asset[]>([]);
@@ -622,7 +625,9 @@ export default function Dashboard() {
       const raw = localStorage.getItem(DASH_LAYOUT_KEY);
       if (raw) {
         const { order, hidden } = JSON.parse(raw) as { order: WidgetId[]; hidden: WidgetId[] };
-        if (Array.isArray(order) && order.length) setWidgetOrder(order);
+        const known = new Set<WidgetId>([...(order ?? []), ...(hidden ?? [])]);
+        const added = DEFAULT_ORDER.filter((w) => !known.has(w));      // widgets added since the layout was saved
+        if (Array.isArray(order) && order.length) setWidgetOrder([...added, ...order.filter((w) => WIDGET_META.some((m) => m.id === w))]);
         if (Array.isArray(hidden)) setHiddenWidgets(hidden);
       }
     } catch {}
@@ -742,6 +747,9 @@ export default function Dashboard() {
   // ── Widget renderer ─────────────────────────────────────────────────────────
   function renderWidget(id: WidgetId): React.ReactNode {
     switch (id) {
+      case "smart-insights":
+        return <InsightsHighlights />;
+
       case "asset-condition": {
         const underRepair = filteredAssets.filter((a) => a.status === "Under Repair");
         const damaged     = filteredAssets.filter((a) => a.status === "Damaged");
@@ -828,14 +836,14 @@ export default function Dashboard() {
               { label: "Lost",          value: lost, sub: lost > 0 ? "⚠ Unaccounted" : "None lost", icon: AlertTriangle, color: lost > 0 ? "bg-slate-700" : "bg-slate-500", bar: { pct: filteredAssets.length ? lost/filteredAssets.length*100 : 0, cls: "bg-slate-500" } },
               { label: "Fleet Health",  value: `${avgHealth}%`, sub: "Avg health score", icon: Activity, color: avgHealth >= 75 ? "bg-emerald-600" : "bg-red-500", bar: { pct: avgHealth, cls: avgHealth >= 75 ? "bg-emerald-400" : "bg-red-400" } },
             ].map(({ label, value, sub, icon: Icon, color, bar }) => (
-              <div key={label} className="stagger-item rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5">
+              <div key={label} className="stagger-item panel p-4">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{label}</p>
-                  <div className={`flex h-7 w-7 items-center justify-center rounded-lg ${color}`}>
+                  <p className="kpi-label">{label}</p>
+                  <div className={`flex h-6 w-6 items-center justify-center rounded ${color}`}>
                     <Icon className="h-3.5 w-3.5 text-white" />
                   </div>
                 </div>
-                <p className="text-2xl font-bold text-slate-900 tabular-nums">
+                <p className="text-[26px] leading-tight font-semibold text-slate-900 tabular-nums">
                   {typeof value === "number" ? <CountUp value={value} /> : value}
                 </p>
                 {bar && (
@@ -978,44 +986,36 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="rounded-3xl bg-gradient-to-br from-indigo-900 via-indigo-800 to-slate-800 px-6 py-5 text-white shadow-lg shadow-indigo-200/40">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">RSPL Returnable Asset Tracking</p>
-            <h1 className="mt-1 text-2xl font-bold">Operations Dashboard</h1>
-            <p className="mt-1 text-sm text-slate-400">
-              {new Date().toLocaleDateString("en-IN", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-2.5 rounded-xl bg-white/10 border border-white/20 px-4 py-2.5">
-              <FolderKanban className="h-5 w-5 text-indigo-200" />
-              <div>
-                <p className="text-lg font-bold leading-none">{totalProjects}</p>
-                <p className="mt-0.5 text-[10px] uppercase tracking-wide text-slate-300">Projects · {activeProjects} active</p>
-              </div>
-            </div>
-            {filteredOrders.filter((o) => o.status === "Pending").length > 0 && (
-              <div className="flex items-center gap-2 rounded-xl bg-amber-500/20 border border-amber-400/30 px-4 py-2.5">
-                <ClipboardCheck className="h-4 w-4 text-amber-300" />
-                <div>
-                  <p className="text-lg font-bold text-amber-300">{filteredOrders.filter((o) => o.status === "Pending").length}</p>
-                  <p className="text-[10px] text-amber-400 uppercase tracking-wide">Pending Orders</p>
-                </div>
-              </div>
-            )}
-            <button
-              onClick={() => setEditMode((v) => !v)}
-              className={`flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold transition-all ${
-                editMode
-                  ? "bg-white text-indigo-700 shadow-md"
-                  : "bg-white/10 text-white hover:bg-white/20 border border-white/20"
-              }`}
-            >
-              <LayoutDashboard className="h-3.5 w-3.5" />
-              {editMode ? "Done Editing" : "Customize"}
-            </button>
-          </div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm text-slate-500">
+            {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+          </p>
+          <h1 className="mt-0.5 text-2xl font-semibold text-slate-900">
+            {profile?.displayName ? `Good ${new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}, ${profile.displayName.split(" ")[0]}` : "Operations overview"}
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+            <FolderKanban className="h-4 w-4 text-slate-500" />
+            <b className="tabular-nums text-slate-900">{totalProjects}</b>
+            <span className="text-slate-500">projects · {activeProjects} active</span>
+          </span>
+          {filteredOrders.filter((o) => o.status === "Pending").length > 0 && (
+            <span className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <ClipboardCheck className="h-4 w-4" />
+              <b className="tabular-nums">{filteredOrders.filter((o) => o.status === "Pending").length}</b> pending orders
+            </span>
+          )}
+          <button
+            onClick={() => setEditMode((v) => !v)}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+              editMode ? "bg-slate-900 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <LayoutDashboard className="h-4 w-4" />
+            {editMode ? "Done" : "Customize"}
+          </button>
         </div>
       </div>
 
@@ -1076,6 +1076,8 @@ export default function Dashboard() {
 
       {/* ── Widget grid (draggable in edit mode) ─────────────────────────────── */}
       {widgetOrder.map((id, idx) => {
+        // Fleet-wide insights only for users who may open Smart Insights
+        if (id === "smart-insights" && !allowedTabs.includes("insights")) return null;
         const meta = WIDGET_META.find((m) => m.id === id)!;
         const content = renderWidget(id);
         if (content === null || content === undefined) return null;

@@ -22,7 +22,8 @@ export default function HandheldMenu() {
   return (
     <div className="relative" ref={wrap}>
       <button onClick={() => setOpen((v) => !v)} title="Handheld reader settings"
-        className={`relative flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${hh.enabled ? "border-violet-200 bg-violet-50 text-violet-600" : "border-slate-100 text-slate-400 hover:bg-slate-50"}`}>
+        aria-label="Handheld reader settings"
+        className={`relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${hh.enabled ? "bg-violet-50 text-violet-700" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"}`}>
         <Smartphone className="h-4 w-4" />
         {hh.native && <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500" />}
       </button>

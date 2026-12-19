@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import LoginPage from "@/components/LoginPage";
 import Sidebar from "@/components/Sidebar";
@@ -27,12 +27,18 @@ import ProfitLoss from "@/components/views/ProfitLoss";
 import Sustainability from "@/components/views/Sustainability";
 import StockCount from "@/components/views/StockCount";
 import TagEncoding from "@/components/views/TagEncoding";
+import SmartInsights from "@/components/views/SmartInsights";
+import BottomNav from "@/components/BottomNav";
+import CommandPalette from "@/components/CommandPalette";
+import { NAVIGATE_EVENT } from "@/lib/insights";
+import { findNavItem } from "@/lib/nav";
 import { ALL_TABS } from "@/lib/types";
 import { Loader2 } from "lucide-react";
 import TopBar from "@/components/TopBar";
 
 const VIEWS: Record<string, React.ComponentType> = {
   dashboard: Dashboard,
+  insights: SmartInsights,
   assets: AssetLedger,
   scanner: Scanner,
   stockcount: StockCount,
@@ -61,10 +67,25 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [activeNavKey, setActiveNavKey] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // Views can ask to switch screens (e.g. an Insights recommendation → Pickup Requests)
+  useEffect(() => {
+    const onNav = (e: Event) => {
+      const { tab, navKey } = (e as CustomEvent<{ tab: string; navKey?: string }>).detail;
+      setActiveTab(tab); setActiveNavKey(navKey ?? null); setSidebarOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPaletteOpen((v) => !v); }
+    };
+    window.addEventListener(NAVIGATE_EVENT, onNav);
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener(NAVIGATE_EVENT, onNav); window.removeEventListener("keydown", onKey); };
+  }, []);
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-50">
+      <div className="flex h-dvh items-center justify-center bg-slate-50">
         <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
       </div>
     );
@@ -92,35 +113,43 @@ export default function App() {
     ? navLabels[activeNavKey]
     : (ALL_TABS.find(t => t.id === resolvedTab)?.label ?? "Dashboard");
 
+  const section = findNavItem(resolvedTab, activeNavKey)?.group;
+  const go = (tab: string, navKey?: string) => { setActiveTab(tab); setActiveNavKey(navKey ?? null); setSidebarOpen(false); };
+
   return (
     <div className="flex h-dvh overflow-hidden bg-slate-50">
       {sidebarOpen && (
-        <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setSidebarOpen(false)} />
+        <div className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[1px] lg:hidden animate-backdrop-in" onClick={() => setSidebarOpen(false)} />
       )}
 
       <Sidebar
         activeTab={resolvedTab}
         activeNavKey={activeNavKey}
-        onTabChange={(tab, navKey) => { setActiveTab(tab); setActiveNavKey(navKey ?? null); setSidebarOpen(false); }}
+        onTabChange={(tab, navKey) => go(tab, navKey)}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        onSearch={() => setPaletteOpen(true)}
       />
 
       <div className="flex flex-1 flex-col overflow-hidden min-w-0">
         <TopBar
-          onNotificationsClick={() => { setActiveTab("notifications"); setActiveNavKey(null); }}
-          onMenuClick={() => setSidebarOpen(true)}
+          onNotificationsClick={() => go("notifications")}
+          onSearch={() => setPaletteOpen(true)}
           pageTitle={pageTitle}
+          section={section}
         />
-        <main className="flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-6 lg:px-8 lg:py-8">
-          <div key={`${resolvedTab}-${activeNavKey ?? ""}`} className="animate-view-enter">
+        <main className="flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-6 lg:px-8 lg:py-7">
+          <div key={`${resolvedTab}-${activeNavKey ?? ""}`} className="mx-auto max-w-[1440px] animate-view-enter">
             {resolvedTab === "movements"
               ? <AssetMovement mode={movementMode} />
               : <ActiveView />
             }
           </div>
         </main>
+        <BottomNav activeTab={resolvedTab} activeNavKey={activeNavKey} onTabChange={go} onMore={() => setSidebarOpen(true)} />
       </div>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onNavigate={go} />
     </div>
   );
 }
