@@ -598,7 +598,7 @@ function DashboardWidget({
 
 // ─── ADMIN / STAFF DASHBOARD ──────────────────────────────────────────────────
 export default function Dashboard() {
-  const { profile } = useAuth();
+  const { profile, allowedTabs } = useAuth();
   if (profile?.role === "Customer") return <CustomerDashboard />;
 
   const [assets,    setAssets]    = useState<Asset[]>([]);
@@ -1076,6 +1076,8 @@ export default function Dashboard() {
 
       {/* ── Widget grid (draggable in edit mode) ─────────────────────────────── */}
       {widgetOrder.map((id, idx) => {
+        // Fleet-wide insights only for users who may open Smart Insights
+        if (id === "smart-insights" && !allowedTabs.includes("insights")) return null;
         const meta = WIDGET_META.find((m) => m.id === id)!;
         const content = renderWidget(id);
         if (content === null || content === undefined) return null;
