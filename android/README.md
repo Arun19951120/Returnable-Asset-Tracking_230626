@@ -1,7 +1,7 @@
 # Android wrapper (reference)
 
 `MainActivity.kt` is a **reference implementation** of the native bridge described in
-[`docs/HANDHELD.md`](../docs/HANDHELD.md#5-native-android-app--bridge-contract). It is not a complete Gradle project and
+[`docs/HANDHELD.md`](../docs/HANDHELD.md#6-native-android-app--bridge-contract). It is not a complete Gradle project and
 has not been compiled. Treat it as the starting point for the native app.
 
 To turn it into an APK:
@@ -12,7 +12,7 @@ To turn it into an APK:
 3. Replace the generated `MainActivity.kt` with this one and set `appUrl` to your HTTPS server.
 4. Add `<uses-permission android:name="android.permission.INTERNET"/>` and `CAMERA` (for QR) to the manifest.
 5. Check the SDK calls (`RFIDWithUHFUART.getInstance()`, `init(context)`, `setInventoryCallback`,
-   `startInventoryTag`, `stopInventory`, `setPower`, `free`) and the trigger key codes against your SDK version
+   `startInventoryTag`, `stopInventory`, `setPower`, `writeDataToEpc`, `inventorySingleTag`, `free`) and the trigger key codes against your SDK version
    and device model. They change slightly between Chainway releases.
 
 The web app needs no changes. When the wrapper exposes `RsplNativeRfid`, the 📱 icon shows a green dot and scan

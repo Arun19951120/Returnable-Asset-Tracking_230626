@@ -306,6 +306,7 @@ export const ALL_TABS = [
   { id: "assets",        label: "Inventory" },
   { id: "scanner",       label: "Asset Scanner" },
   { id: "stockcount",    label: "Stock Count" },
+  { id: "encode",        label: "Tag Encoding" },
   { id: "movements",     label: "Asset Movement" },
   { id: "transfers",     label: "Transfers" },
   { id: "cycles",        label: "Cycle Report" },

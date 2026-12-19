@@ -22,6 +22,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.rscja.deviceapi.RFIDWithUHFUART
 import com.rscja.deviceapi.interfaces.IUHFInventoryCallback
 import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
@@ -136,6 +137,33 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun stopInventory() = main.post { stop() }.let { }
         @JavascriptInterface fun setPower(dbm: Int) { reader?.setPower(dbm.coerceIn(5, 30)) }
         @JavascriptInterface fun getPower(): Int = reader?.power ?: -1
+        /**
+         * Write an EPC (hex) to the single tag in front of the reader, then read it back.
+         * Called on the JS-bridge thread, so blocking here is fine.
+         */
+        @JavascriptInterface fun writeEpc(epcHex: String): String {
+            fun result(ok: Boolean, epc: String? = null, error: String? = null) =
+                JSONObject().put("ok", ok).apply {
+                    epc?.let { put("epc", it) }
+                    error?.let { put("error", it) }
+                }.toString()
+
+            val r = reader ?: return result(false, error = "Reader not ready")
+            val want = epcHex.uppercase()
+            if (!want.matches(Regex("^[0-9A-F]{4,}$")) || want.length % 4 != 0)
+                return result(false, error = "EPC must be hex in whole 16-bit words")
+            if (running) { main.post { stop() }; Thread.sleep(200) }
+            return try {
+                // Default access password; writeDataToEpc also updates the PC word for the new length
+                if (!r.writeDataToEpc("00000000", want))
+                    return result(false, error = "No tag answered - hold one tag close to the reader")
+                val back = r.inventorySingleTag()?.epc?.uppercase()
+                if (back != null && back.trimEnd('0') == want.trimEnd('0')) result(true, epc = back)
+                else result(false, error = "Write could not be verified (read back ${back ?: "nothing"})")
+            } catch (e: Exception) {
+                result(false, error = e.message ?: "Write failed")
+            }
+        }
         @JavascriptInterface fun getInfo(): String =
             """{"vendor":"Chainway","model":"${android.os.Build.MODEL}","ready":$ready}"""
     }

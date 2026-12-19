@@ -49,6 +49,12 @@ export interface NativeRfid {
   getPower?(): number;
   /** JSON: {"vendor":"Chainway","model":"C72","sdk":"…"} */
   getInfo?(): string;
+  /**
+   * Write `epcHex` into the EPC bank of the single tag in front of the reader.
+   * Returns JSON: {"ok":true,"epc":"…"} or {"ok":false,"error":"…"}.
+   * Runs on the WebView's JS-bridge thread, so it may block until the write finishes.
+   */
+  writeEpc?(epcHex: string): string;
 }
 
 declare global {
@@ -192,6 +198,44 @@ export function hexToAscii(hex: string): string | null {
 
 export function asciiToHex(text: string): string {
   return Array.from(text).map((ch) => ch.charCodeAt(0).toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+/** Characters a part number may contain to be written as text into a tag */
+export const PART_NO_RE = /^[\x20-\x7E]+$/;
+
+/**
+ * EPC (hex) that stores a part number as ASCII text, e.g. "U546-01" → "553534362D30310000000000".
+ * Up to 12 characters fit the standard 96-bit EPC; longer values are padded to a whole
+ * 16-bit word and need tags with a larger EPC bank (128-bit+).
+ */
+export function epcForPartNumber(partNo: string): { epc: string; bits: number; fitsStandard: boolean } {
+  const text = partNo.trim();
+  if (!text || !PART_NO_RE.test(text)) throw new Error(`"${partNo}" can't be written to a tag (letters, digits and symbols only)`);
+  const hex = asciiToHex(text);
+  const len = Math.max(24, Math.ceil(hex.length / 4) * 4);
+  return { epc: hex.padEnd(len, "0"), bits: len * 4, fitsStandard: len === 24 };
+}
+
+/** Same EPC regardless of case, spacing and zero padding */
+export function sameEpc(a: string, b: string): boolean {
+  const x = compactHex(a), y = compactHex(b);
+  return !!x && !!y && stripZeroBytes(x) === stripZeroBytes(y);
+}
+
+export function canNativeWrite(): boolean {
+  const n = getNativeRfid();
+  return !!n && typeof n.writeEpc === "function";
+}
+
+export function nativeWriteEpc(epcHex: string): { ok: boolean; epc?: string; error?: string } {
+  const n = getNativeRfid();
+  if (!n?.writeEpc) return { ok: false, error: "This device's app can't write tags" };
+  try {
+    const r = JSON.parse(n.writeEpc(epcHex));
+    return { ok: !!r.ok, epc: r.epc, error: r.error };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Write failed" };
+  }
 }
 
 /** Looks like a raw EPC from a reader (≥ 64-bit hex). */

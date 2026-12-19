@@ -26,6 +26,7 @@ import Gallery from "@/components/views/Gallery";
 import ProfitLoss from "@/components/views/ProfitLoss";
 import Sustainability from "@/components/views/Sustainability";
 import StockCount from "@/components/views/StockCount";
+import TagEncoding from "@/components/views/TagEncoding";
 import { ALL_TABS } from "@/lib/types";
 import { Loader2 } from "lucide-react";
 import TopBar from "@/components/TopBar";
@@ -35,6 +36,7 @@ const VIEWS: Record<string, React.ComponentType> = {
   assets: AssetLedger,
   scanner: Scanner,
   stockcount: StockCount,
+  encode: TagEncoding,
   movements: AssetMovement,
   transfers: Transfers,
   cycles: CycleReport,
