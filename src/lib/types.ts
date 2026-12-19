@@ -33,6 +33,7 @@ export interface Asset {
   location: string;
   healthScore: number;
   lastUpdated: string;
+  createdAt?: string;
   rfidTag?: string;
   bleTag?: string;
   customerId?: string;
@@ -303,6 +304,7 @@ export interface Expense {
 
 export const ALL_TABS = [
   { id: "dashboard",     label: "Dashboard" },
+  { id: "insights",      label: "Smart Insights" },
   { id: "assets",        label: "Inventory" },
   { id: "scanner",       label: "Asset Scanner" },
   { id: "stockcount",    label: "Stock Count" },

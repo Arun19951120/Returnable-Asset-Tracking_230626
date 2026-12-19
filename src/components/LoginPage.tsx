@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useLoginAction } from "@/lib/auth-context";
 import { UserProfile } from "@/lib/types";
-import { Loader2, X, Send, MessageSquare } from "lucide-react";
+import { Loader2, X, Send, MessageSquare, ScanLine, Radar, RefreshCw } from "lucide-react";
 
 const PRODUCT_OPTIONS = [
   "Corrugation Box", "Wooden Crate / Pallet", "Foam Insert / Dunnage",
@@ -36,7 +36,7 @@ function EnquiryModal({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
       <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
-        <div className="flex items-center justify-between bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-4">
+        <div className="flex items-center justify-between bg-slate-900 px-6 py-4">
           <div className="flex items-center gap-2">
             <MessageSquare className="h-5 w-5 text-white" />
             <h2 className="text-base font-bold text-white">Sample Request / Enquiry</h2>
@@ -175,167 +175,146 @@ export default function LoginPage() {
     }
   }
 
-  return (
-    <div className="flex min-h-screen">
-      {showEnquiry && <EnquiryModal onClose={() => setShowEnquiry(false)} />}
-      {/* ── Left hero panel (hidden on small screens) ── */}
-      <div className="hidden lg:flex lg:w-[45%] flex-col justify-between p-12 relative overflow-hidden"
-        style={{ background: "linear-gradient(145deg, #0f1117 0%, #1e1b4b 50%, #1e0f3c 100%)" }}>
-        {/* Background grid pattern */}
-        <div className="absolute inset-0 opacity-[0.04]"
-          style={{ backgroundImage: "radial-gradient(circle at 1px 1px, white 1px, transparent 0)", backgroundSize: "32px 32px" }} />
+  const INPUT = "w-full rounded-lg border border-slate-300 bg-white px-3.5 py-3 text-base sm:text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100";
 
-        {/* Logo */}
-        <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-12">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl overflow-hidden bg-white shadow-lg shadow-indigo-500/40">
+  return (
+    <div className="flex min-h-dvh bg-white">
+      {showEnquiry && <EnquiryModal onClose={() => setShowEnquiry(false)} />}
+
+      {/* ── Brand panel (desktop) ── */}
+      <div className="on-dark relative hidden lg:flex lg:w-[44%] flex-col justify-between overflow-hidden bg-[#16181c] p-12">
+        <div className="hazard-stripe absolute inset-x-0 top-0 h-1.5" aria-hidden />
+        <div className="absolute inset-0 opacity-[0.06]" aria-hidden
+          style={{ backgroundImage: "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)", backgroundSize: "48px 48px" }} />
+
+        <div className="relative">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-lg bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/Rustoppers_Logo.jpg" alt="RSPL Logo" className="h-full w-full object-contain" />
+              <img src="/Rustoppers_Logo.jpg" alt="Rustoppers" className="h-full w-full object-contain" />
             </div>
             <div>
-              <p className="text-white font-bold text-lg leading-tight">RSPL Returnable Asset Tracking</p>
-              <p className="text-indigo-300/60 text-xs">Engineering Your Vision</p>
+              <p className="text-lg font-semibold leading-tight text-white">RSPL Assets</p>
+              <p className="text-xs text-slate-400">Engineering Your Vision</p>
             </div>
           </div>
 
-          <h1 className="text-4xl font-bold text-white leading-tight mb-4">
-            Returnable Asset<br />
-            <span style={{ background: "linear-gradient(135deg, #818cf8 0%, #c084fc 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>
-              Tracking System
-            </span>
+          <h1 className="mt-16 max-w-md text-[40px] font-semibold leading-[1.1] text-white">
+            Every crate, pallet and kit —<span className="text-indigo-400"> accounted for.</span>
           </h1>
-          <p className="text-slate-400 text-base leading-relaxed max-w-sm">
-            End-to-end visibility for every asset — from dispatch to return, with real-time RFID &amp; BLE tracking.
+          <p className="mt-4 max-w-sm text-base leading-relaxed text-slate-400">
+            Track returnable packaging from dispatch to return with handheld RFID, QR and BLE — and see what&apos;s at risk before it&apos;s lost.
           </p>
 
-          {/* Feature list */}
-          <div className="mt-10 space-y-4">
+          <ul className="mt-12 space-y-5">
             {[
-              { icon: "📦", title: "Live Asset Tracking", desc: "RFID & BLE real-time location" },
-              { icon: "📊", title: "Smart Analytics", desc: "Forecasting, KPIs, reports" },
-              { icon: "🔄", title: "Full Cycle Visibility", desc: "Dispatch to return tracking" },
-            ].map(({ icon, title, desc }) => (
-              <div key={title} className="flex items-center gap-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/5 text-xl shrink-0">{icon}</div>
+              { icon: ScanLine, title: "Handheld RFID ready", desc: "Chainway trigger reads, stock counts, tag encoding" },
+              { icon: Radar,    title: "Smart Insights",      desc: "Overdue, likely-lost and idle stock flagged automatically" },
+              { icon: RefreshCw, title: "Full cycle visibility", desc: "Dispatch, receive, transfer and turnaround times" },
+            ].map(({ icon: Icon, title, desc }) => (
+              <li key={title} className="flex items-start gap-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-indigo-400">
+                  <Icon className="h-5 w-5" />
+                </span>
                 <div>
-                  <p className="text-white text-sm font-semibold">{title}</p>
-                  <p className="text-slate-500 text-xs">{desc}</p>
+                  <p className="text-sm font-semibold text-white">{title}</p>
+                  <p className="text-sm text-slate-400">{desc}</p>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
 
-        {/* Bottom badge */}
-        <div className="relative z-10">
-          <p className="text-slate-600 text-xs">© 2026 RSPL Returnable Asset Tracking · All rights reserved</p>
-        </div>
+        <p className="relative text-xs text-slate-500">© {new Date().getFullYear()} Rustoppers · RSPL Returnable Asset Tracking</p>
       </div>
 
-      {/* ── Right form panel ── */}
-      <div className="flex flex-1 items-center justify-center bg-slate-50 p-6">
-        <div className="w-full max-w-md">
-          {/* Mobile logo (shown only on small screens) */}
-          <div className="lg:hidden mb-8 text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl overflow-hidden bg-white shadow-lg shadow-indigo-200">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/Rustoppers_Logo.jpg" alt="RSPL Logo" className="h-full w-full object-contain" />
-            </div>
-            <h1 className="text-xl font-bold text-slate-900">RSPL Returnable Asset Tracking</h1>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-xl shadow-slate-200/60">
-            <div className="mb-6">
-              <h2 className="text-xl font-bold text-slate-900">
-                {mode === "login" ? "Welcome back" : mode === "register" ? "Create account" : "Reset password"}
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                {mode === "login" ? "Sign in to your workspace"
-                  : mode === "register" ? "Get started today"
-                  : "Verify your email & registered mobile number to set a new password"}
-              </p>
+      {/* ── Form ── */}
+      <div className="flex flex-1 flex-col bg-slate-50">
+        <div className="hazard-stripe h-1 lg:hidden" aria-hidden />
+        <div className="flex flex-1 items-center justify-center p-5 sm:p-8">
+          <div className="w-full max-w-[400px]">
+            <div className="mb-8 flex items-center gap-3 lg:hidden">
+              <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-slate-200">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/Rustoppers_Logo.jpg" alt="Rustoppers" className="h-full w-full object-contain" />
+              </div>
+              <div>
+                <p className="text-lg font-semibold leading-tight text-slate-900">RSPL Assets</p>
+                <p className="text-xs text-slate-500">Returnable asset tracking</p>
+              </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <h2 className="text-2xl font-semibold text-slate-900">
+              {mode === "login" ? "Sign in" : mode === "register" ? "Create account" : "Reset password"}
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              {mode === "login" ? "Use your work email to continue."
+                : mode === "register" ? "An administrator will assign your role and locations."
+                : "Confirm your email and registered mobile number, then choose a new password."}
+            </p>
+
+            <form onSubmit={handleSubmit} className="mt-7 space-y-4">
               {mode === "register" && (
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">Full Name</label>
-                  <input type="text" required value={displayName} onChange={(e) => setDisplayName(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 outline-none transition-all focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-100"
-                    placeholder="Jane Smith" />
+                  <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-slate-700">Full name</label>
+                  <input id="name" type="text" required autoComplete="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)}
+                    className={INPUT} placeholder="Jane Smith" />
                 </div>
               )}
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">Email address</label>
-                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 outline-none transition-all focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-100"
-                  placeholder="you@company.com" />
+                <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-slate-700">Email</label>
+                <input id="email" type="email" required autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                  className={INPUT} placeholder="you@company.com" />
               </div>
               {mode === "forgot" && (
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">Registered Mobile Number</label>
-                  <input type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 outline-none transition-all focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-100"
-                    placeholder="+91 98765 43210" />
+                  <label htmlFor="phone" className="mb-1.5 block text-sm font-medium text-slate-700">Registered mobile number</label>
+                  <input id="phone" type="tel" required autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)}
+                    className={INPUT} placeholder="+91 98765 43210" />
                 </div>
               )}
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    {mode === "forgot" ? "New Password" : "Password"}
+                  <label htmlFor="password" className="block text-sm font-medium text-slate-700">
+                    {mode === "forgot" ? "New password" : "Password"}
                   </label>
                   {mode === "login" && (
                     <button type="button" onClick={() => { setMode("forgot"); setError(""); setInfo(""); }}
-                      className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors">
-                      Forgot password?
+                      className="text-sm font-medium text-indigo-700 hover:text-indigo-800">
+                      Forgot?
                     </button>
                   )}
                 </div>
-                <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 outline-none transition-all focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-100"
-                  placeholder={mode === "forgot" ? "New password (min 6 chars)" : "••••••••"} />
+                <input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  className={INPUT} placeholder={mode === "forgot" ? "At least 6 characters" : "••••••••"} />
               </div>
 
-              {error && (
-                <div className="rounded-xl bg-red-50 border border-red-100 px-3 py-2.5 text-xs text-red-600">
-                  {error}
-                </div>
-              )}
-              {info && (
-                <div className="rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2.5 text-xs text-emerald-700">
-                  {info}
-                </div>
-              )}
+              {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">{error}</div>}
+              {info && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">{info}</div>}
 
               <button type="submit" disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 transition-all hover:shadow-indigo-300 hover:shadow-xl hover:scale-[1.01] disabled:opacity-60 disabled:scale-100 disabled:shadow-none">
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-60">
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                {mode === "login" ? "Sign In" : mode === "register" ? "Create Account" : "Reset Password"}
+                {mode === "login" ? "Sign in" : mode === "register" ? "Create account" : "Reset password"}
               </button>
             </form>
 
-            <p className="mt-5 text-center text-xs text-slate-500">
-              {mode === "login" ? "No account yet?" : mode === "register" ? "Already have an account?" : "Remembered your password?"}{" "}
+            <p className="mt-5 text-sm text-slate-600">
+              {mode === "login" ? "New here?" : mode === "register" ? "Already have an account?" : "Remembered it?"}{" "}
               <button onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); setInfo(""); }}
-                className="font-semibold text-indigo-600 hover:text-indigo-800 transition-colors">
-                {mode === "login" ? "Register" : "Sign in"}
+                className="font-semibold text-indigo-700 hover:text-indigo-800">
+                {mode === "login" ? "Create an account" : "Sign in"}
               </button>
             </p>
 
-            {/* Enquiry divider */}
-            <div className="mt-5 flex items-center gap-3">
-              <div className="h-px flex-1 bg-slate-100" />
-              <span className="text-[11px] text-slate-400 font-medium">or</span>
-              <div className="h-px flex-1 bg-slate-100" />
+            <div className="mt-8 border-t border-slate-200 pt-6">
+              <button type="button" onClick={() => setShowEnquiry(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                <MessageSquare className="h-4 w-4" />
+                Request a sample or send an enquiry
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowEnquiry(true)}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-indigo-200 px-4 py-2.5 text-sm font-semibold text-indigo-600 hover:border-indigo-400 hover:bg-indigo-50 transition-all"
-            >
-              <MessageSquare className="h-4 w-4" />
-              Request Sample / Send Enquiry
-            </button>
           </div>
         </div>
       </div>
