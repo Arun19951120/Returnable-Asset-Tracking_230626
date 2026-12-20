@@ -177,6 +177,25 @@ export interface PickupRequest {
   createdAt: string;
 }
 
+/** Result of a physical stock count (handheld RFID / barcode sweep of one location) */
+export interface StockCount {
+  id: string;
+  location: string;
+  projectId?: string;
+  startedAt: string;
+  completedAt: string;
+  countedBy: string;
+  countedByEmail: string;
+  expected: number;
+  found: number;
+  missing: number;
+  unexpected: number;
+  unknown: number;
+  missingIds: string[];
+  unexpectedIds: string[];
+  unknownCodes: string[];
+}
+
 export interface AuditLog {
   id: string;
   timestamp: string;
@@ -286,6 +305,8 @@ export const ALL_TABS = [
   { id: "dashboard",     label: "Dashboard" },
   { id: "assets",        label: "Inventory" },
   { id: "scanner",       label: "Asset Scanner" },
+  { id: "stockcount",    label: "Stock Count" },
+  { id: "encode",        label: "Tag Encoding" },
   { id: "movements",     label: "Asset Movement" },
   { id: "transfers",     label: "Transfers" },
   { id: "cycles",        label: "Cycle Report" },

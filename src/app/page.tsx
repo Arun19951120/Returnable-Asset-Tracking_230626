@@ -25,6 +25,8 @@ import CustomerPortal from "@/components/views/CustomerPortal";
 import Gallery from "@/components/views/Gallery";
 import ProfitLoss from "@/components/views/ProfitLoss";
 import Sustainability from "@/components/views/Sustainability";
+import StockCount from "@/components/views/StockCount";
+import TagEncoding from "@/components/views/TagEncoding";
 import { ALL_TABS } from "@/lib/types";
 import { Loader2 } from "lucide-react";
 import TopBar from "@/components/TopBar";
@@ -33,6 +35,8 @@ const VIEWS: Record<string, React.ComponentType> = {
   dashboard: Dashboard,
   assets: AssetLedger,
   scanner: Scanner,
+  stockcount: StockCount,
+  encode: TagEncoding,
   movements: AssetMovement,
   transfers: Transfers,
   cycles: CycleReport,
@@ -89,7 +93,7 @@ export default function App() {
     : (ALL_TABS.find(t => t.id === resolvedTab)?.label ?? "Dashboard");
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50">
+    <div className="flex h-dvh overflow-hidden bg-slate-50">
       {sidebarOpen && (
         <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}

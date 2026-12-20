@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import BulkCheckInOutDialog from "@/components/dialogs/BulkCheckInOutDialog";
+import TagScanInput, { type TagScanInputHandle } from "@/components/ui/TagScanInput";
+import { useCodeIndex, scanFeedback, type TagSource } from "@/lib/rfid";
 
 // ─── Role helpers ──────────────────────────────────────────────────────────────
 const RESTRICTED_ROLES = ["Customer", "Employee", "Supplier", "Tier-1", "OEM"];
@@ -265,8 +267,8 @@ export default function AssetMovement({ mode }: { mode?: "checkout" | "checkin" 
     <div className="space-y-4">
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Asset Movement</h1>
-          <p className="text-sm text-slate-500">Smart receive & dispatch — system auto-detects the action</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Asset Movement</h1>
+          <p className="hidden sm:block text-sm text-slate-500">Smart receive & dispatch — system auto-detects the action</p>
         </div>
         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
           isManager ? "bg-blue-100 text-blue-700" :
@@ -319,7 +321,7 @@ export default function AssetMovement({ mode }: { mode?: "checkout" | "checkin" 
 // ─────────────────────────────────────────────────────────────────────────────
 // CAMERA QR SCANNER OVERLAY
 // ─────────────────────────────────────────────────────────────────────────────
-function CameraScanner({ onDetect, onClose }: { onDetect: (value: string) => void; onClose: () => void }) {
+export function CameraScanner({ onDetect, onClose }: { onDetect: (value: string) => void; onClose: () => void }) {
   const videoRef  = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -462,34 +464,22 @@ function CameraScanner({ onDetect, onClose }: { onDetect: (value: string) => voi
 // ─────────────────────────────────────────────────────────────────────────────
 // SHARED: Bulk / Quick Scanner
 // ─────────────────────────────────────────────────────────────────────────────
-function BulkScanner({ scannedIds, availableAssets, onAdd, onRemove, placeholder, allAssets }: {
+function BulkScanner({ scannedIds, availableAssets, onAdd, onAddMany, onRemove, placeholder, allAssets }: {
   scannedIds: string[]; availableAssets: Asset[]; allAssets?: Asset[];
-  onAdd: (id: string) => void; onRemove: (id: string) => void; placeholder?: string;
+  onAdd: (id: string) => void;
+  /** Called once per batch of handheld reads; falls back to onAdd per id */
+  onAddMany?: (ids: string[]) => void;
+  onRemove: (id: string) => void; placeholder?: string;
 }) {
-  const [input, setInput]               = useState("");
   const [activeReader, setActiveReader]  = useState<ReaderType | null>(null);
   const [showCamera, setShowCamera]      = useState(false);
   const [rfidStatus, setRfidStatus]      = useState<"idle" | "connecting" | "live" | "error">("idle");
-  const inputRef    = useRef<HTMLInputElement>(null);
+  const inputRef    = useRef<TagScanInputHandle>(null);
   const rfidEsRef   = useRef<EventSource | null>(null);
+  const codeIndex   = useCodeIndex(allAssets ?? availableAssets);
 
   // Cleanup RFID stream on unmount
   useEffect(() => () => { rfidEsRef.current?.close(); }, []);
-
-  // Keep the scan box focused so an RFID / barcode handheld in keyboard (wedge)
-  // mode — e.g. the Chainway C72 — always lands its trigger-pull keystrokes
-  // here, even after a scan, a toast, or an accidental tap on empty space.
-  // Only reclaims focus when it was lost to nothing (document.body), so it
-  // never fights the user typing in another field or using a dropdown.
-  useEffect(() => {
-    const refocus = () => {
-      const ae = document.activeElement;
-      if ((ae === document.body || ae === null) && !showCamera) inputRef.current?.focus();
-    };
-    refocus();
-    const id = window.setInterval(refocus, 1000);
-    return () => window.clearInterval(id);
-  }, [showCamera]);
 
   function stopRFID() {
     rfidEsRef.current?.close();
@@ -618,29 +608,47 @@ function BulkScanner({ scannedIds, availableAssets, onAdd, onRemove, placeholder
     }
   }
 
-  // Resolve a raw scan value → asset (search across all assets if allAssets provided)
-  function resolve(raw: string): Asset | undefined {
-    const pool = allAssets ?? availableAssets;
-    const q = raw.trim().toLowerCase();
-    return pool.find((a) =>
-      a.uuid.toLowerCase() === q ||
-      a.id.toLowerCase() === q ||
-      (a.rfidTag ?? "").toLowerCase() === q ||
-      (a.bleTag ?? "").toLowerCase() === q ||
-      a.name.toLowerCase() === q
-    );
-  }
-
+  // Single read (camera, fixed LLRP reader, BLE, typed) — detailed feedback
   function handleScan(raw: string) {
-    const a = resolve(raw);
-    if (!a) { toast.error(`No asset found for: "${raw.slice(0, 30)}"`); return; }
+    const a = codeIndex.resolve(raw);
+    if (!a) { scanFeedback("error"); toast.error(`No asset found for: "${raw.slice(0, 30)}"`); return; }
     // Check if asset is in available pool
     const inPool = availableAssets.find((x) => x.id === a.id);
-    if (!inPool) { toast.warning(`${a.name} is not available at the selected location`); return; }
+    if (!inPool) { scanFeedback("warn"); toast.warning(`${a.name} (${a.uuid}) is not available at the selected location`); return; }
     if (scannedIds.includes(a.id)) { toast.info(`${a.name} already in queue`); return; }
+    scanFeedback("ok");
+    if (onAddMany) { onAddMany([a.id]); return; }
     onAdd(a.id);
     toast.success(`✓ Added: ${a.name}`, { duration: 2000 });
-    setInput("");
+  }
+
+  // Batch of reads (handheld trigger pull) — one summary instead of a toast per tag
+  function handleBatch(codes: string[], source: TagSource) {
+    // Typed / camera reads get detailed messages; reader output (wedge, native) gets one summary
+    if (codes.length === 1 && (source === "manual" || source === "camera")) { handleScan(codes[0]); return; }
+    const pool = new Set(availableAssets.map((x) => x.id));
+    const queued = new Set(scannedIds);
+    const add: string[] = [];
+    let unknown = 0, notHere = 0, dup = 0;
+    for (const c of codes) {
+      const a = codeIndex.resolve(c);
+      if (!a) { unknown++; continue; }
+      if (!pool.has(a.id)) { notHere++; continue; }
+      if (queued.has(a.id)) { dup++; continue; }
+      queued.add(a.id);
+      add.push(a.id);
+    }
+    if (add.length) {
+      scanFeedback("ok");
+      if (onAddMany) onAddMany(add);
+      else { add.forEach(onAdd); toast.success(`✓ Added ${add.length} asset${add.length > 1 ? "s" : ""}`, { duration: 2000 }); }
+    } else if (unknown || notHere) scanFeedback("warn");
+    const skipped = [
+      notHere && `${notHere} not available here`,
+      unknown && `${unknown} unknown tag${unknown > 1 ? "s" : ""}`,
+      dup && `${dup} already queued`,
+    ].filter(Boolean).join(" · ");
+    if (skipped && (unknown || notHere)) toast.warning(`Skipped: ${skipped}`, { id: "scan-skip", duration: 3000 });
   }
 
   const READERS: { type: ReaderType; icon: React.ReactNode; label: string; desc: string }[] = [
@@ -670,7 +678,7 @@ function BulkScanner({ scannedIds, availableAssets, onAdd, onRemove, placeholder
             return (
               <button key={type} onClick={() => activateReader(type)}
                 title={isActive ? `Click to stop ${label}` : desc}
-                className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 sm:px-2.5 sm:py-1.5 text-xs font-medium transition-colors ${
                   isActive
                     ? isRFIDLive
                       ? "border-emerald-600 bg-emerald-600 text-white"
@@ -694,20 +702,9 @@ function BulkScanner({ scannedIds, availableAssets, onAdd, onRemove, placeholder
           })}
         </div>
 
-        {/* Keyboard / HID input */}
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            {activeReader && (
-              <span className={`absolute left-2 top-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-green-400 animate-pulse`} />
-            )}
-            <input ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && input.trim() && handleScan(input)}
-              placeholder={placeholder ?? "Scan tag, type UUID / RFID / name, or press Enter…"}
-              className={`w-full rounded-lg border bg-white px-3 py-2 text-sm font-mono outline-none focus:border-slate-500 ${activeReader ? "pl-7 border-slate-800 ring-1 ring-slate-800" : "border-slate-300"}`} />
-          </div>
-          <button onClick={() => input.trim() && handleScan(input)}
-            className="rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-600 hover:bg-slate-50">Add</button>
-        </div>
+        {/* Keyboard / HID / handheld RFID input */}
+        <TagScanInput ref={inputRef} onCodes={handleBatch} paused={showCamera}
+          placeholder={placeholder ?? "Scan tag, type UUID / RFID / name, or press Enter…"} />
 
         {/* Scanned queue */}
         {scannedIds.length > 0 && (
@@ -756,7 +753,7 @@ function BulkScanner({ scannedIds, availableAssets, onAdd, onRemove, placeholder
 
         {scannedIds.length === 0 && activeReader !== "RFID" && (
           <p className="text-center text-[10px] text-slate-400 py-1">
-            Use camera QR, plug in USB scanner, activate RFID/BLE, or type and press Enter
+            Use camera QR, a handheld RFID reader, USB scanner, RFID/BLE, or type and press Enter
           </p>
         )}
       </div>
@@ -868,6 +865,35 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
     }
   }
 
+  // Many reads at once (handheld trigger pull): classify each, update the queue once,
+  // and show one summary toast.
+  function addManyToQueue(ids: string[]) {
+    if (!myLoc) { toast.error("Select your location first"); return; }
+    const blockDispatch = incomingMovs.length > 0 && mode !== "checkout";
+    const toAdd: QueuedAsset[] = [];
+    let blocked = 0, notActionable = 0;
+    for (const id of ids) {
+      const asset = assets.find((a) => a.id === id);
+      if (!asset) continue;
+      if (incomingMovs.some((m) => m.assetId === id)) toAdd.push({ assetId: id, mode: "receive" });
+      else if (asset.status === "Available" && asset.location === myLoc) {
+        if (blockDispatch) blocked++;
+        else toAdd.push({ assetId: id, mode: "dispatch" });
+      } else notActionable++;
+    }
+    if (toAdd.length) {
+      setQueue((prev) => {
+        const have = new Set(prev.map((q) => q.assetId));
+        return [...prev, ...toAdd.filter((q) => !have.has(q.assetId))];
+      });
+      const r = toAdd.filter((q) => q.mode === "receive").length;
+      const d = toAdd.length - r;
+      toast.success([r && `↓ ${r} to receive`, d && `↑ ${d} to dispatch`].filter(Boolean).join(" · "), { id: "scan-add", duration: 2000 });
+    }
+    if (blocked) toast.warning(`Check in ${incomingMovs.length} incoming asset${incomingMovs.length > 1 ? "s" : ""} before dispatching (${blocked} skipped)`);
+    if (notActionable) toast.warning(`${notActionable} asset${notActionable > 1 ? "s" : ""} not actionable here`);
+  }
+
   function addIncoming(mov: AssetMovement) {
     if (queue.find((q) => q.assetId === mov.assetId)) { toast.info("Already queued"); return; }
     setQueue((p) => [...p, { assetId: mov.assetId, mode: "receive" }]);
@@ -971,10 +997,10 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
   return (
     <div className="space-y-5">
       {/* ── Location display ───────────────────────────────────────────────── */}
-      <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-        <div className="flex items-center gap-3">
+      <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 sm:px-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
           {/* FROM */}
-          <MapPin className="h-4 w-4 text-slate-400 shrink-0" />
+          <MapPin className="hidden sm:block h-4 w-4 text-slate-400 shrink-0" />
           <div className="flex-1 min-w-0">
             <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">From</p>
             {isRestricted ? (
@@ -993,7 +1019,7 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
               </p>
             ) : (
               <select value={myLoc} onChange={(e) => { setMyLoc(e.target.value); clearQueue(); }}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-slate-500">
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 sm:py-1.5 text-sm outline-none focus:border-slate-500">
                 <option value="">— select location —</option>
                 {accessibleLocs.map((l) => (
                   <option key={l.id} value={l.name}>{l.name}{l.isMasterWarehouse ? " ⭐" : ""}</option>
@@ -1003,7 +1029,7 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
           </div>
 
           {/* Arrow separator */}
-          <ArrowRight className="h-4 w-4 text-slate-300 shrink-0" />
+          <ArrowRight className="h-4 w-4 text-slate-300 shrink-0 self-center rotate-90 sm:rotate-0" />
 
           {/* TO */}
           <div className="flex-1 min-w-0">
@@ -1019,7 +1045,7 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
               </p>
             ) : (
               <select value={dispatchTo} onChange={(e) => setDispatchTo(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-slate-500">
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 sm:py-1.5 text-sm outline-none focus:border-slate-500">
                 <option value="">— select destination —</option>
                 {locations
                   .filter((l) => l.name !== myLoc && (!checkOutAllowedLocs?.length || checkOutAllowedLocs.includes(l.name)))
@@ -1029,7 +1055,7 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
           </div>
 
           {myLoc && (
-            <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
+            <span className="hidden sm:inline shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
               Active
             </span>
           )}
@@ -1050,6 +1076,7 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
               const asset = assets.find((a) => a.id === id);
               if (asset) addToQueue(asset.uuid);
             }}
+            onAddMany={addManyToQueue}
             onRemove={removeFromQueue}
             placeholder="Scan asset QR / RFID / BLE / Barcode — system auto-detects Receive or Dispatch…"
           />
@@ -1057,19 +1084,19 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
           {/* ── Incoming shipments ─────────────────────────────────────────── */}
           {incomingMovs.length > 0 && (
             <div className="animate-fade-up rounded-xl border border-emerald-200 bg-white overflow-hidden">
-              <div className="flex items-center justify-between border-b border-emerald-100 bg-emerald-50 px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <LogIn className="h-4 w-4 text-emerald-600" />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100 bg-emerald-50 px-3 py-3 sm:px-4">
+                <div className="flex min-w-0 items-center gap-2">
+                  <LogIn className="h-4 w-4 shrink-0 text-emerald-600" />
                   <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">
                     Incoming to {myLoc} ({incomingMovs.length})
                   </span>
-                  <span className="rounded-full bg-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                  <span className="hidden sm:inline rounded-full bg-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                     Auto-detected: RECEIVE
                   </span>
                 </div>
                 <button onClick={addAllIncoming}
-                  className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors">
-                  <CheckCheck className="h-3.5 w-3.5" /> Add All to Queue
+                  className="flex shrink-0 items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-2 sm:py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors">
+                  <CheckCheck className="h-3.5 w-3.5" /><span>Add All<span className="hidden sm:inline"> to Queue</span></span>
                 </button>
               </div>
               <div className="divide-y divide-slate-50 max-h-60 overflow-y-auto">
@@ -1077,7 +1104,7 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
                   const asset = assets.find((a) => a.id === mov.assetId);
                   const inQueue = !!queue.find((q) => q.assetId === mov.assetId);
                   return (
-                    <div key={mov.id} className={`stagger-item flex items-center gap-3 px-4 py-3 transition-colors ${inQueue ? "bg-emerald-50" : "hover:bg-slate-50"}`}>
+                    <div key={mov.id} className={`stagger-item flex items-center gap-3 px-3 py-3 sm:px-4 transition-colors ${inQueue ? "bg-emerald-50" : "hover:bg-slate-50"}`}>
                       {inQueue
                         ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
                         : <Clock className="h-4 w-4 shrink-0 text-amber-400" />}
@@ -1089,11 +1116,11 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
                         </p>
                         {asset && <p className="text-[10px] font-mono text-slate-300">{asset.uuid}</p>}
                       </div>
-                      <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">In-Transit</span>
+                      <span className="hidden sm:inline shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">In-Transit</span>
                       {inQueue
                         ? <button onClick={() => removeFromQueue(mov.assetId)} className="shrink-0 text-slate-300 hover:text-red-500"><X className="h-4 w-4" /></button>
                         : <button onClick={() => addIncoming(mov)}
-                            className="shrink-0 flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors">
+                            className="shrink-0 flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 sm:px-2.5 sm:py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors">
                             <LogIn className="h-3 w-3" /> Add
                           </button>}
                     </div>
@@ -1114,13 +1141,13 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
           {/* ── Dispatch queue (outgoing assets) — hidden when incoming pending, except in Check-Out tab ── */}
           {(mode === "checkout" || incomingMovs.length === 0) && dispatchQueued.length > 0 && (
             <div className="animate-fade-up rounded-xl border border-orange-200 bg-white overflow-hidden">
-              <div className="flex items-center justify-between border-b border-orange-100 bg-orange-50 px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <LogOut className="h-4 w-4 text-orange-600" />
+              <div className="flex items-center justify-between border-b border-orange-100 bg-orange-50 px-3 py-3 sm:px-4">
+                <div className="flex min-w-0 items-center gap-2">
+                  <LogOut className="h-4 w-4 shrink-0 text-orange-600" />
                   <span className="text-xs font-bold text-orange-800 uppercase tracking-wider">
                     Dispatch from {myLoc} ({dispatchQueued.length})
                   </span>
-                  <span className="rounded-full bg-orange-200 px-2 py-0.5 text-[10px] font-bold text-orange-800">
+                  <span className="hidden sm:inline rounded-full bg-orange-200 px-2 py-0.5 text-[10px] font-bold text-orange-800">
                     Auto-detected: DISPATCH
                   </span>
                 </div>
@@ -1128,7 +1155,7 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
               <div className="px-4 py-3 border-b border-orange-100">
                 <label className="mb-1 block text-xs font-medium text-slate-600">Dispatch To Location *</label>
                 <select value={dispatchTo} onChange={(e) => setDispatchTo(e.target.value)}
-                  className="w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500">
+                  className="w-full sm:max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500">
                   <option value="">— select destination —</option>
                   {locations
                     .filter((l) => l.name !== myLoc && (!checkOutAllowedLocs?.length || checkOutAllowedLocs.includes(l.name)))
@@ -1186,7 +1213,7 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
 
           {/* ── Approve / process queue ────────────────────────────────────── */}
           {queue.length > 0 && (
-            <div className="animate-fade-up rounded-xl border border-slate-800 bg-slate-900 p-4 space-y-3">
+            <div className="animate-fade-up sticky bottom-0 z-10 -mx-1 rounded-xl border border-slate-800 bg-slate-900 p-3 shadow-2xl space-y-3 sm:static sm:mx-0 sm:p-4 sm:shadow-none">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-bold text-white">
@@ -1202,7 +1229,7 @@ function SmartMovementPanel({ assets, locations, projects, movements, cycles, pr
               </div>
 
               {/* Summary rows */}
-              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+              <div className="hidden sm:block space-y-1.5 max-h-40 overflow-y-auto">
                 {incomingQueued.map((item) => {
                   const a = assets.find((x) => x.id === item.assetId);
                   const mov = incomingMovs.find((m) => m.assetId === item.assetId);

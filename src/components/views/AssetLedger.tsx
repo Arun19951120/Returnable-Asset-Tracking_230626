@@ -23,6 +23,7 @@ import { deriveCycleCount, homeLocations } from "@/lib/cycles";
 import { generateAssetLabels } from "@/lib/label";
 import FilterBar, { DayRange, filterByDays } from "@/components/ui/FilterBar";
 import { toast } from "sonner";
+import { useCodeIndex, useTagStream, scanFeedback } from "@/lib/rfid";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 function HealthBar({ score }: { score: number }) {
@@ -704,6 +705,27 @@ export default function AssetLedger() {
     finally { setDeleteSaving(false); }
   }
 
+  // ── Scan-to-find (handheld trigger, barcode scanner, or Enter in search) ─────
+  const codeIndex = useCodeIndex(assets);
+  function findByCode(codes: string[]) {
+    const hits = [...new Map(codes.map((c) => codeIndex.resolve(c)).filter((a): a is Asset => !!a).map((a) => [a.id, a])).values()];
+    if (!hits.length) {
+      if (codes.length > 1) { scanFeedback("warn"); toast.warning(`${codes.length} tags read — none match an asset`); }
+      return; // single typed value: leave it as a normal text search
+    }
+    scanFeedback("ok");
+    if (hits.length === 1) {
+      setSearch(hits[0].uuid);
+      setDetailAsset(hits[0]);
+    } else {
+      setSearch("");
+      setViewMode("list");
+      setSelected(hits.map((a) => a.id));
+      toast.success(`${hits.length} assets found — selected in list`);
+    }
+  }
+  useTagStream((codes) => findByCode(codes));
+
   // ── Grouped view logic ────────────────────────────────────────────────────────
   interface AssetGroup {
     key: string;
@@ -764,22 +786,22 @@ export default function AssetLedger() {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Inventory</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Inventory</h1>
           <p className="text-sm text-slate-500">{filtered.length} of {assets.length} assets</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {/* Column picker */}
           <div className="relative">
             <button onClick={() => setShowColumnPicker((v) => !v)}
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${showColumnPicker ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
-              <Columns3 className="h-4 w-4" /> Columns
+              <Columns3 className="h-4 w-4" /><span className="hidden sm:inline">Columns</span>
             </button>
             {showColumnPicker && (
               <>
                 <div className="fixed inset-0 z-20" onClick={() => setShowColumnPicker(false)} />
-                <div className="absolute right-0 top-full z-30 mt-1 w-52 rounded-xl border border-slate-200 bg-white shadow-xl p-2">
+                <div className="absolute left-0 sm:left-auto sm:right-0 top-full z-30 mt-1 w-52 rounded-xl border border-slate-200 bg-white shadow-xl p-2">
                   <div className="flex items-center justify-between px-2 py-1.5 mb-1">
                     <p className="text-xs font-bold text-slate-700">Show / Hide Columns</p>
                     <button onClick={() => { setVisibleCols([...DEFAULT_COLS]); localStorage.setItem("asset_ledger_cols_v1", JSON.stringify(DEFAULT_COLS)); }}
@@ -802,22 +824,22 @@ export default function AssetLedger() {
             <button onClick={() => setViewMode("grouped")}
               title="Grouped view"
               className={`flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${viewMode === "grouped" ? "bg-indigo-600 text-white" : "text-slate-500 hover:bg-slate-50"}`}>
-              <Layers className="h-4 w-4" /> Grouped
+              <Layers className="h-4 w-4" /><span className="hidden sm:inline">Grouped</span>
             </button>
             <button onClick={() => setViewMode("list")}
               title="List view"
               className={`flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${viewMode === "list" ? "bg-indigo-600 text-white" : "text-slate-500 hover:bg-slate-50"}`}>
-              <List className="h-4 w-4" /> List
+              <List className="h-4 w-4" /><span className="hidden sm:inline">List</span>
             </button>
           </div>
           <button onClick={() => exportCSV(filtered, projects)}
             className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">
-            <Download className="h-4 w-4" /> Export CSV
+            <Download className="h-4 w-4" /><span className="hidden sm:inline">Export CSV</span>
           </button>
           <button onClick={() => setShowBulkQR(true)}
             title="Print asset labels or QR codes for a project"
             className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">
-            <Tag className="h-4 w-4" /> Labels / QR
+            <Tag className="h-4 w-4" /><span className="hidden sm:inline">Labels / QR</span>
           </button>
           {selected.length > 1 && (
             <button onClick={() => setShowBulkTx(true)}
@@ -833,8 +855,8 @@ export default function AssetLedger() {
             </button>
           )}
           <button onClick={() => setShowAdd(true)}
-            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
-            <Plus className="h-4 w-4" /> Add Asset
+            className="ml-auto sm:ml-0 flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+            <Plus className="h-4 w-4" /><span className="sm:hidden">Add</span><span className="hidden sm:inline">Add Asset</span>
           </button>
         </div>
       </div>
@@ -851,8 +873,10 @@ export default function AssetLedger() {
           <>
             <div className="relative min-w-44">
               <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input type="text" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-7 pr-3 text-xs outline-none focus:border-slate-400" />
+              <input type="text" placeholder="Search or scan tag…" value={search} onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && search.trim()) { e.preventDefault(); findByCode([search]); } }}
+                autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search"
+                className="w-full rounded-lg border border-slate-200 bg-white py-2 sm:py-1.5 pl-7 pr-3 text-base sm:text-xs outline-none focus:border-slate-400" />
             </div>
           </>
         }
@@ -885,7 +909,7 @@ export default function AssetLedger() {
                 {/* Group header row */}
                 <button
                   onClick={() => toggleGroup(group.key)}
-                  className="flex w-full items-center gap-4 px-4 py-3.5 hover:bg-slate-50 transition-colors text-left"
+                  className="flex w-full items-center gap-3 sm:gap-4 px-3 sm:px-4 py-3.5 hover:bg-slate-50 transition-colors text-left"
                 >
                   {/* Expand icon */}
                   <div className="shrink-0 text-slate-400">
@@ -895,6 +919,9 @@ export default function AssetLedger() {
                   {/* Name + description */}
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-slate-900 truncate">{group.name}</p>
+                    <p className="md:hidden mt-0.5 text-[11px] text-slate-500 truncate">
+                      {(Object.entries(group.statusCounts) as [string, number][]).map(([st, cnt]) => `${cnt} ${st}`).join(" · ")}
+                    </p>
                     {group.description && (
                       <p className="text-xs text-slate-400 truncate mt-0.5">{group.description}</p>
                     )}
@@ -951,7 +978,7 @@ export default function AssetLedger() {
 
                   {/* Avg health */}
                   {col("health") && (
-                    <div className="shrink-0 flex items-center gap-2">
+                    <div className="hidden sm:flex shrink-0 items-center gap-2">
                       <div className="h-1.5 w-14 rounded-full bg-slate-100">
                         <div className={`h-1.5 rounded-full ${avgColor}`} style={{ width: `${group.avgHealth}%` }} />
                       </div>
@@ -969,7 +996,7 @@ export default function AssetLedger() {
 
                 {/* Expanded individual assets */}
                 {expanded && (
-                  <div className="border-t border-slate-100">
+                  <div className="border-t border-slate-100 overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-100">
@@ -986,14 +1013,14 @@ export default function AssetLedger() {
                           </th>
                           {(() => { const cls = "px-3 py-2.5 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-400"; return <>
                             {col("uuid")        && sortTh("UUID", "uuid", cls)}
-                            {col("description") && sortTh("Description", "description", cls)}
+                            {col("description") && sortTh("Description", "description", cls + " hidden sm:table-cell")}
                             {col("status")      && sortTh("Status", "status", cls)}
-                            {col("location")    && sortTh("Location", "location", cls)}
-                            {col("cycleDays")   && sortTh("Cycle Days", "cycleDays", cls)}
-                            {col("cycleCount")  && sortTh("Cycles", "cycleCount", cls)}
-                            {col("health")      && sortTh("Health", "health", cls)}
-                            {col("tags")        && sortTh("Tags", "tags", cls)}
-                            {col("updated")     && sortTh("Updated", "updated", cls)}
+                            {col("location")    && sortTh("Location", "location", cls + " hidden sm:table-cell")}
+                            {col("cycleDays")   && sortTh("Cycle Days", "cycleDays", cls + " hidden sm:table-cell")}
+                            {col("cycleCount")  && sortTh("Cycles", "cycleCount", cls + " hidden sm:table-cell")}
+                            {col("health")      && sortTh("Health", "health", cls + " hidden sm:table-cell")}
+                            {col("tags")        && sortTh("Tags", "tags", cls + " hidden sm:table-cell")}
+                            {col("updated")     && sortTh("Updated", "updated", cls + " hidden sm:table-cell")}
                           </>; })()}
                           <th className="px-3 py-2.5" />
                         </tr>
@@ -1006,12 +1033,12 @@ export default function AssetLedger() {
                             <td className="px-4 py-2.5">
                               <input type="checkbox" className="rounded" checked={selected.includes(asset.id)} onChange={() => toggleSelect(asset.id)} />
                             </td>
-                            {col("uuid")        && <td className="px-3 py-2.5"><button onClick={() => setDetailAsset(asset)} title="View details & history" className="font-mono text-xs text-indigo-500 hover:text-indigo-700 hover:underline">{asset.uuid}</button></td>}
-                            {col("description") && <td className="px-3 py-2.5 text-xs text-slate-500">{asset.description ?? "—"}</td>}
+                            {col("uuid")        && <td className="px-3 py-2.5"><button onClick={() => setDetailAsset(asset)} title="View details & history" className="font-mono text-xs text-indigo-500 hover:text-indigo-700 hover:underline">{asset.uuid}</button><span className="sm:hidden block text-[10px] text-slate-400">{asset.location}</span></td>}
+                            {col("description") && <td className="hidden sm:table-cell px-3 py-2.5 text-xs text-slate-500">{asset.description ?? "—"}</td>}
                             {col("status")      && <td className="px-3 py-2.5"><StatusBadge status={asset.status} /></td>}
-                            {col("location")    && <td className="px-3 py-2.5 text-xs text-slate-600">{asset.location}</td>}
+                            {col("location")    && <td className="hidden sm:table-cell px-3 py-2.5 text-xs text-slate-600">{asset.location}</td>}
                             {col("cycleDays")   && (
-                              <td className="px-3 py-2.5">
+                              <td className="hidden sm:table-cell px-3 py-2.5">
                                 {cd !== null
                                   ? <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${cd > 30 ? "bg-red-100 text-red-700" : cd > 14 ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"}`}>
                                       <Clock className="h-3 w-3" />{cd}d
@@ -1020,22 +1047,22 @@ export default function AssetLedger() {
                               </td>
                             )}
                             {col("cycleCount")  && (
-                              <td className="px-3 py-2.5">
+                              <td className="hidden sm:table-cell px-3 py-2.5">
                                 <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
                                   <RotateCcw className="h-3 w-3" />{cycleCountMap[asset.id] ?? 0}
                                 </span>
                               </td>
                             )}
-                            {col("health")      && <td className="px-3 py-2.5"><HealthBar score={asset.healthScore} /></td>}
+                            {col("health")      && <td className="hidden sm:table-cell px-3 py-2.5"><HealthBar score={asset.healthScore} /></td>}
                             {col("tags")        && (
-                              <td className="px-3 py-2.5">
+                              <td className="hidden sm:table-cell px-3 py-2.5">
                                 <div className="flex flex-col gap-0.5">
                                   {asset.rfidTag && <span className="font-mono text-[10px] text-slate-400">RFID:{asset.rfidTag}</span>}
                                   {asset.bleTag  && <span className="font-mono text-[10px] text-blue-400">BLE:{asset.bleTag}</span>}
                                 </div>
                               </td>
                             )}
-                            {col("updated")     && <td className="px-3 py-2.5 font-mono text-xs text-slate-400">{new Date(asset.lastUpdated).toLocaleDateString()}</td>}
+                            {col("updated")     && <td className="hidden sm:table-cell px-3 py-2.5 font-mono text-xs text-slate-400">{new Date(asset.lastUpdated).toLocaleDateString()}</td>}
                             <td className="px-3 py-2.5">
                               <div className="flex items-center gap-1">
                                 <button onClick={async () => { const url = await buildQRDataUrl(asset.uuid); setQrDataUrl(url); setQrAsset(asset); }}
