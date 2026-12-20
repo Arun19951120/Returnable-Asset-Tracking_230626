@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProviderWithLogin } from "@/lib/auth-context";
@@ -21,6 +21,17 @@ const jetbrains = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "RSPL Returnable Asset Tracking",
   description: "Returnable asset tracking and circular supply chain management",
+  // Installable on phones & RFID handhelds ("Add to Home Screen")
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "RSPL Tracking" },
+  icons: { apple: "/Rustoppers_Logo.jpg" },
+};
+
+// Mobile viewport — fits phones and the Chainway handheld screen correctly.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#1e1b4b",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
