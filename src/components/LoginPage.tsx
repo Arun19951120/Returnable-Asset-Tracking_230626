@@ -182,7 +182,7 @@ export default function LoginPage() {
       {showEnquiry && <EnquiryModal onClose={() => setShowEnquiry(false)} />}
 
       {/* ── Brand panel (desktop) ── */}
-      <div className="on-dark relative hidden lg:flex lg:w-[44%] flex-col justify-between overflow-hidden bg-[#16181c] p-12">
+      <div className="on-dark relative hidden lg:flex lg:w-[44%] flex-col justify-between overflow-hidden bg-[#0f1117] p-12">
         <div className="hazard-stripe absolute inset-x-0 top-0 h-1.5" aria-hidden />
         <div className="absolute inset-0 opacity-[0.06]" aria-hidden
           style={{ backgroundImage: "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)", backgroundSize: "48px 48px" }} />

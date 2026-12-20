@@ -47,7 +47,7 @@ export default function Sidebar({
 
   return (
     <aside
-      className={`on-dark fixed inset-y-0 left-0 z-50 flex h-full w-[17rem] flex-col bg-[#16181c] text-slate-300 transition-transform duration-300 ease-out lg:relative lg:z-auto lg:h-dvh lg:w-64 lg:translate-x-0 ${isOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}
+      className={`on-dark fixed inset-y-0 left-0 z-50 flex h-full w-[17rem] flex-col bg-[#0f1117] text-slate-300 transition-transform duration-300 ease-out lg:relative lg:z-auto lg:h-dvh lg:w-64 lg:translate-x-0 ${isOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}
     >
       <div className="hazard-stripe h-1 shrink-0" aria-hidden />
 
