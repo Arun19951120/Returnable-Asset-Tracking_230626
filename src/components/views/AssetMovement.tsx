@@ -481,6 +481,21 @@ function BulkScanner({ scannedIds, availableAssets, onAdd, onAddMany, onRemove, 
   // Cleanup RFID stream on unmount
   useEffect(() => () => { rfidEsRef.current?.close(); }, []);
 
+  // Keep the scan box focused so an RFID / barcode handheld in keyboard (wedge)
+  // mode — e.g. the Chainway C72 — always lands its trigger-pull keystrokes
+  // here, even after a scan, a toast, or an accidental tap on empty space.
+  // Only reclaims focus when it was lost to nothing (document.body), so it
+  // never fights the user typing in another field or using a dropdown.
+  useEffect(() => {
+    const refocus = () => {
+      const ae = document.activeElement;
+      if ((ae === document.body || ae === null) && !showCamera) inputRef.current?.focus();
+    };
+    refocus();
+    const id = window.setInterval(refocus, 1000);
+    return () => window.clearInterval(id);
+  }, [showCamera]);
+
   function stopRFID() {
     rfidEsRef.current?.close();
     rfidEsRef.current = null;
