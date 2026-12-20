@@ -10,6 +10,7 @@ import Scanner from "@/components/views/Scanner";
 import Transfers from "@/components/views/Transfers";
 import CycleReport from "@/components/views/CycleReport";
 import AssetMovement from "@/components/views/AssetMovement";
+import MoveByCount from "@/components/views/MoveByCount";
 import Orders from "@/components/views/Orders";
 import PickupRequests from "@/components/views/PickupRequests";
 import Projects from "@/components/views/Projects";
@@ -44,6 +45,7 @@ const VIEWS: Record<string, React.ComponentType> = {
   stockcount: StockCount,
   encode: TagEncoding,
   movements: AssetMovement,
+  movecount: MoveByCount,
   transfers: Transfers,
   cycles: CycleReport,
   orders: Orders,

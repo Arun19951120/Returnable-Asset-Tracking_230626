@@ -2,7 +2,7 @@ import {
   LayoutDashboard, Package, Camera, ArrowRightLeft, ClipboardList,
   Truck, MapPin, Brain, BarChart2, Bell, FileText,
   ShieldCheck, LogOut, Settings2, LogIn, RotateCcw, Images, Leaf,
-  FolderKanban, IndianRupee, ScanLine, Tags, Radar, LineChart,
+  FolderKanban, IndianRupee, ScanLine, Tags, Radar, LineChart, Boxes,
 } from "lucide-react";
 
 export interface NavItem {
@@ -33,6 +33,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Check Out",       icon: LogOut,         tabId: "movements", permId: "movements", navKey: "checkout", keywords: "dispatch send" },
       { label: "Check In",        icon: LogIn,          tabId: "movements", permId: "movements", navKey: "checkin",  keywords: "receive return" },
+      { label: "Move by Count",   icon: Boxes,          tabId: "movecount", keywords: "quantity bulk dispatch receive count qty" },
       { label: "Transfer",        icon: ArrowRightLeft, tabId: "transfers", keywords: "move location" },
       { label: "Stock Count",     icon: ScanLine,       tabId: "stockcount", keywords: "audit cycle count rfid sweep" },
       { label: "Asset Scanner",   icon: Camera,         tabId: "scanner",   keywords: "qr ble rfid" },

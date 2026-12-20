@@ -310,6 +310,7 @@ export const ALL_TABS = [
   { id: "stockcount",    label: "Stock Count" },
   { id: "encode",        label: "Tag Encoding" },
   { id: "movements",     label: "Asset Movement" },
+  { id: "movecount",     label: "Move by Count" },
   { id: "transfers",     label: "Transfers" },
   { id: "cycles",        label: "Cycle Report" },
   { id: "orders",        label: "Orders" },

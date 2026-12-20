@@ -88,13 +88,13 @@ export function AuthProviderWithLogin({ children }: { children: ReactNode }) {
     if (user.role === "Admin") return ALL_TABS.map((t) => t.id);
     const matched = roles.find((r) => r.name === user.role);
     if (matched) return matched.allowedTabs;
-    if (user.role === "Manager")  return ["dashboard", "insights", "assets", "stockcount", "encode", "movements", "transfers", "cycles", "orders", "pickups", "projects", "inventory", "reports", "hardware", "notifications", "audit"];
+    if (user.role === "Manager")  return ["dashboard", "insights", "assets", "stockcount", "encode", "movements", "movecount", "transfers", "cycles", "orders", "pickups", "projects", "inventory", "reports", "hardware", "notifications", "audit"];
     if (user.role === "Customer") return ["dashboard", "movements", "orders", "pickups", "sustainability", "notifications"];
-    if (user.role === "Employee") return ["dashboard", "assets", "stockcount", "movements", "orders", "pickups", "sustainability", "notifications"];
+    if (user.role === "Employee") return ["dashboard", "assets", "stockcount", "movements", "movecount", "orders", "pickups", "sustainability", "notifications"];
     // Legacy / fallback role names
     if (user.role === "Supplier") return ["dashboard", "movements", "orders", "pickups", "sustainability", "notifications"];
-    if (user.role === "Tier-1")   return ["dashboard", "assets", "stockcount", "movements", "orders", "pickups", "sustainability", "notifications"];
-    if (user.role === "OEM")      return ["dashboard", "assets", "stockcount", "movements", "orders", "pickups", "sustainability", "notifications"];
+    if (user.role === "Tier-1")   return ["dashboard", "assets", "stockcount", "movements", "movecount", "orders", "pickups", "sustainability", "notifications"];
+    if (user.role === "OEM")      return ["dashboard", "assets", "stockcount", "movements", "movecount", "orders", "pickups", "sustainability", "notifications"];
     return ["dashboard"];
   })();
 
