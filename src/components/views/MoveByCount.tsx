@@ -6,9 +6,10 @@ import type { Asset, Location, Project } from "@/lib/types";
 import { useAuth } from "@/lib/auth-context";
 import { applyMovementCycle, homeLocations } from "@/lib/cycles";
 import { useCodeIndex, scanFeedback, type TagSource } from "@/lib/rfid";
+import { generateAssetsDC } from "@/lib/dc";
 import TagScanInput from "@/components/ui/TagScanInput";
 import { toast } from "sonner";
-import { ArrowRight, LogOut, LogIn, Loader2, Minus, Plus, Package, ScanLine, X } from "lucide-react";
+import { ArrowRight, LogOut, LogIn, Loader2, Minus, Plus, Package, ScanLine, X, FileText } from "lucide-react";
 
 type Mode = "dispatch" | "receive";
 
@@ -33,6 +34,7 @@ export default function MoveByCount() {
   const [qty, setQty]      = useState<Record<string, number>>({});       // key → quantity to move
   const [sweptUnits, setSweptUnits] = useState<Record<string, string[]>>({}); // key → specific swept asset ids
   const [sweeping, setSweeping] = useState(false);
+  const [raiseDC, setRaiseDC] = useState(true);   // dispatch → also print a Delivery Challan
   const [busy, setBusy]    = useState(false);
 
   const load = useCallback(() => {
@@ -114,6 +116,7 @@ export default function MoveByCount() {
     try {
       const now = () => new Date().toISOString();
       let moved = 0;
+      const dispatched: Asset[] = [];   // units moved on a dispatch — for the Delivery Challan
       for (const row of products) {
         const n = qty[row.key] || 0;
         if (n <= 0) continue;
@@ -132,6 +135,7 @@ export default function MoveByCount() {
               createdBy: profile?.uid ?? "", createdAt: now(),
             });
             await applyMovementCycle(u, fromLoc, toLoc, homes);
+            dispatched.push(u);
           } else {
             await updateDocument("assets", u.id, { status: "Available", location: toLoc, lastUpdated: now() });
             await addDocument("movements", {
@@ -150,6 +154,18 @@ export default function MoveByCount() {
         category: "Asset", details: Object.entries(qty).filter(([, n]) => n > 0).map(([k, n]) => `${k.split("__")[0]}×${n}`).join(", "),
       });
       toast.success(`${moved} unit${moved === 1 ? "" : "s"} ${mode === "dispatch" ? "dispatched" : "received"}`);
+
+      // Raise a Delivery Challan for the dispatched units (count-style: one row
+      // per product with quantity), valued per the project's loop cost.
+      if (mode === "dispatch" && raiseDC && dispatched.length) {
+        try {
+          await generateAssetsDC(
+            dispatched, fromLoc, toLoc, "Dispatch",
+            { lineMode: "cumulative" }, undefined, locations, undefined, profile?.uid, projects,
+          );
+        } catch { toast.error("Moved, but the Delivery Challan could not be generated"); }
+      }
+
       reset(); load();
     } catch { toast.error("Move failed"); }
     finally { setBusy(false); }
@@ -262,12 +278,18 @@ export default function MoveByCount() {
 
       {/* Action bar */}
       {totalToMove > 0 && (
-        <div className="sticky bottom-0 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-lg">
+        <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-lg">
           <div className="text-sm">
             <span className="font-bold text-slate-900">{totalToMove}</span>{" "}
             <span className="text-slate-500">unit{totalToMove === 1 ? "" : "s"} to {mode === "dispatch" ? `dispatch → ${toLoc}` : `receive at ${toLoc}`}</span>
           </div>
           <div className="flex items-center gap-2">
+            {mode === "dispatch" && (
+              <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50">
+                <input type="checkbox" checked={raiseDC} onChange={(e) => setRaiseDC(e.target.checked)} className="rounded" />
+                <FileText className="h-3.5 w-3.5 text-indigo-500" /> Delivery Challan
+              </label>
+            )}
             <button onClick={reset} className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"><X className="h-4 w-4" /></button>
             <button onClick={run} disabled={busy}
               className={`flex items-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold text-white disabled:opacity-60 ${mode === "dispatch" ? "bg-indigo-600 hover:bg-indigo-700" : "bg-emerald-600 hover:bg-emerald-700"}`}>
